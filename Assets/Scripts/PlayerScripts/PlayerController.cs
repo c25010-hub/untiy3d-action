@@ -13,6 +13,8 @@ public class PlayerController : MonoBehaviour, IDamageable
     private int _maxEnergy;
     private int _maxStamina;
 
+    private float _maxToughnessStrippingValue;// 削靭値
+
     private float _maxPhysResist;  // 物理耐性
     private float _maxEnergyResist;// エネルギー耐性
 
@@ -25,6 +27,8 @@ public class PlayerController : MonoBehaviour, IDamageable
     private int _currentDef;
     private int _currentEnergy;
     private int _currentStamina;
+
+    private float _currentToughnessStrippingValue;// 削靭値
 
     private float _currentPhysResist;  // 物理耐性
     private float _currentEnergyResist;// エネルギー耐性
@@ -78,16 +82,18 @@ public class PlayerController : MonoBehaviour, IDamageable
     private float _comboTimer;
 
     
-    private float _playerRushSpeed = 3f;
+    private float _playerRushSpeed = 3.5f;
     private float _playerRotateSpeed = 10.0f;
     private float _playerSpeed = 1.5f;
 
+    private bool _isRunning = false;
     private bool _powerBoost = false;
     private bool _gunFireMode = false;
     private bool _defeated = false;
     private bool _startAttackTimer = false;
     private bool _avoidance = false;
     private bool _isAttacking = false;
+
     private Vector3 _playerRushVelocity;
     private Vector3 _moveDirection;
 
@@ -143,34 +149,35 @@ public class PlayerController : MonoBehaviour, IDamageable
         int _stageLevel = PlayerPrefs.GetInt("StageLevel", 10);
         float _stageLevelMultiplier = PlayerPrefs.GetFloat("StageLevelMultiplier", 0.2f);
 
-        int _baseHp = PlayerPrefs.GetInt("PlayerBaseHp", _playerData.BaseHp);   // HP
-        int _baseAtk = PlayerPrefs.GetInt("PlayerBaseAtk", _playerData.BaseAtk);// 攻撃力
-        int _baseDef = PlayerPrefs.GetInt("PlayerBaseDef", _playerData.BaseDef);// 防御力
-        int _baseEnergy = PlayerPrefs.GetInt("PlayerBaseEnergy", _playerData.BaseEnergy);   // 最大エネルギー量
-        int _baseStamina = PlayerPrefs.GetInt("PlayerBaseStamina", _playerData.BaseStamina);// 最大スタミナ量
+        int _hp = PlayerPrefs.GetInt("PlayerHp", _playerData.BaseHp);
+        int _atk = PlayerPrefs.GetInt("PlayerAtk", _playerData.BaseAtk);
+        int _def = PlayerPrefs.GetInt("PlayerDef", _playerData.BaseDef);
+        int _energy = PlayerPrefs.GetInt("PlayerEnergy", _playerData.BaseEnergy);
+        int _stamina = PlayerPrefs.GetInt("PlayerStamina", _playerData.BaseStamina);
 
-        float _basePhysResist = PlayerPrefs.GetFloat("PlayerBasePhysResist", _playerData.BasePhysResist);      // 物理耐性
-        float _baseEnergyResist = PlayerPrefs.GetFloat("PlayerBaseEnergyResist", _playerData.BaseEnergyResist);// エネルギー耐性
-        float _baseCritRate = PlayerPrefs.GetFloat("PlayerBaseCritRate", _playerData.BaseCritRate);      // 会心率
-        float _baseCritDamage = PlayerPrefs.GetFloat("PlayerBaseCritDamage", _playerData.BaseCritDamage);// 会心ダメージ
+        float _toughnessStrippingValue = PlayerPrefs.GetFloat("PlayerToughnessStrippingValue", _playerData.ToughnessStrippingValue);
+        float _physResist = PlayerPrefs.GetFloat("PlayerPhysResist", _playerData.BasePhysResist);
+        float _energyResist = PlayerPrefs.GetFloat("PlayerEnergyResist", _playerData.BaseEnergyResist);
+        float _critRate = PlayerPrefs.GetFloat("PlayerCritRate", _playerData.BaseCritRate);
+        float _critDamage = PlayerPrefs.GetFloat("PlayerCritDamage", _playerData.BaseCritDamage);
 
         // Max
-        _maxHp = _baseHp;
-        _maxAtk = _baseAtk;
-        _maxDef = _baseDef;
-        _maxEnergy = _baseEnergy;
-        _maxStamina = _baseStamina;
-
-        _maxPhysResist = _basePhysResist;
-        _maxEnergyResist = _baseEnergyResist;
-        _maxCritRate = _baseCritRate;
-        _maxCritDamage = _baseCritDamage;
+        _maxHp = _hp;
+        _maxAtk = _atk;
+        _maxDef = _def;
+        _maxEnergy = _energy;
+        _maxStamina = _stamina;
+        _maxToughnessStrippingValue = _toughnessStrippingValue;
+        _maxPhysResist = _physResist;
+        _maxEnergyResist = _energyResist;
+        _maxCritRate = _critRate;
+        _maxCritDamage = _critDamage;
 
         // 現在値
         _currentHp = _maxHp;
         _currentAtk = _maxAtk;
         _currentDef = _maxDef;
-        //_currentEnergy = _maxEnergy;
+        _currentToughnessStrippingValue = _maxToughnessStrippingValue;
         _currentStamina = _maxStamina;
         _currentPhysResist = _maxPhysResist;
         _currentEnergyResist = _maxEnergyResist;
@@ -240,8 +247,8 @@ public class PlayerController : MonoBehaviour, IDamageable
     }
 
     /// <summary>
-    /// 通常攻撃時から次の攻撃につなげるまでにに残された時間をカウントを開始
-    /// と同時に攻撃終了のフラグ
+    /// コンボのカウントを開始
+    /// 同時に攻撃終了のフラグ
     /// </summary>
     public void StartAttackTimer()
     {   
@@ -302,7 +309,36 @@ public class PlayerController : MonoBehaviour, IDamageable
     // 移動制御
     private void MovePlayer()
     {
-        if (!_gunFireMode && !_defeated)
+        if (Input.GetKeyDown(KeyCode.W) ||
+            Input.GetKeyDown(KeyCode.S) ||
+            Input.GetKeyDown(KeyCode.A) ||
+            Input.GetKeyDown(KeyCode.D) ||
+            Input.GetKeyDown(KeyCode.UpArrow) ||
+            Input.GetKeyDown(KeyCode.DownArrow) ||
+            Input.GetKeyDown(KeyCode.LeftArrow) ||
+            Input.GetKeyDown(KeyCode.RightArrow) ||
+            Input.GetKeyDown(KeyCode.LeftShift) ||
+            Input.GetKeyDown(KeyCode.RightShift) ||
+            Input.GetMouseButtonDown(1))
+        {
+            _isRunning = true;
+        }
+
+        if (Input.GetKey(KeyCode.W) ||
+            Input.GetKey(KeyCode.S) ||
+            Input.GetKey(KeyCode.A) ||
+            Input.GetKey(KeyCode.D) ||
+            Input.GetKey(KeyCode.UpArrow) ||
+            Input.GetKey(KeyCode.DownArrow) ||
+            Input.GetKey(KeyCode.LeftArrow) ||
+            Input.GetKey(KeyCode.RightArrow) ||
+            Input.GetKey(KeyCode.LeftShift) ||
+            Input.GetKey(KeyCode.RightShift))
+        {
+            if (!_avoidance) _playerRushVelocity = Vector3.zero;
+        }
+
+        if (!_gunFireMode && !_defeated && _isRunning)
         {
             if (!_isAttacking && !_avoidance)
             {
@@ -333,10 +369,9 @@ public class PlayerController : MonoBehaviour, IDamageable
 
             // 移動速度を算出
             float moveSpeed = _playerSpeed * (1f + Buffs[(int)BuffType.SpeedUp]);
-
             // 回避時は移動速度を差し引く
             if (_moveDirection != Vector3.zero) rushVelocity = _playerRushVelocity / 3;
-            
+
             moveVelocity = _moveDirection * moveSpeed;
 
             if (!_isAttacking)
@@ -353,7 +388,7 @@ public class PlayerController : MonoBehaviour, IDamageable
             _playerRushVelocity = Vector3.MoveTowards(
                 _playerRushVelocity,
                 Vector3.zero,
-                4 * Time.deltaTime
+                5f * Time.deltaTime
                 );
         }
     }
@@ -362,6 +397,7 @@ public class PlayerController : MonoBehaviour, IDamageable
     private void StopMovement()
     {
         _playerRb.linearVelocity = new Vector3(0, _playerRb.linearVelocity.y, 0);
+        _playerRushVelocity = Vector3.zero;
         _playerAnimator.SetInteger("Run", 0);
     }
 
@@ -376,6 +412,8 @@ public class PlayerController : MonoBehaviour, IDamageable
         {
             if (_currentStamina > 0 && _avoidance == false)
             {
+                float rushSpeed = 0;
+
                 _avoidance = true;
                 _staminaCanvasGroup.alpha = 1f;
 
@@ -400,6 +438,7 @@ public class PlayerController : MonoBehaviour, IDamageable
                 _playerAnimator.ResetTrigger("FirstStrike");
                 _playerAnimator.ResetTrigger("SecondStrike");
                 _playerAnimator.ResetTrigger("ThirdStrike");
+                _playerAnimator.ResetTrigger("Run");
 
                 // 回避アニメション
                 _playerAnimator.SetTrigger("Dodge");
@@ -413,14 +452,16 @@ public class PlayerController : MonoBehaviour, IDamageable
                 {
                     // 移動方向に対して瞬時に回転
                     transform.rotation = Quaternion.LookRotation(direction);
+                    rushSpeed = _playerRushSpeed;
                 }
                 else
                 {
-                    direction = transform.forward;
+                    direction = transform.forward * -1;
+                    rushSpeed = _playerRushSpeed / 1.4f;
                 }
 
                 // 自身の前方方向へ突進
-                _playerRushVelocity = direction.normalized * _playerRushSpeed;
+                _playerRushVelocity = direction.normalized * rushSpeed;
 
                 //プレイヤーのスタミナ量をUIに反映する
                 if (_updatePlayerStamina != null) StopCoroutine(_updatePlayerStamina);
@@ -485,6 +526,8 @@ public class PlayerController : MonoBehaviour, IDamageable
         // 通常攻撃
         if (Input.GetMouseButton(0) && _isAttacking == false)
         {
+            _isRunning = false;
+
             // 移動を強制的に止める
             StopMovement();
             AttackColliderAllOff();
@@ -526,6 +569,7 @@ public class PlayerController : MonoBehaviour, IDamageable
 
             if (_comboTimer >= _comboTimeout)
             {
+                _isRunning = true;
                 _startAttackTimer = false; // カウント停止
                 _attackCount = 0;
                 _comboTimer = 0f;
@@ -634,6 +678,12 @@ public class PlayerController : MonoBehaviour, IDamageable
         _powerBoostEffect.gameObject.SetActive(true);
         float amount = 0.2f;
 
+        // 属性をエネルギーに変換
+        foreach (var hitBox in _hitBoxs)
+        {
+            hitBox.DamageType = DamageType.EnergyDamage;
+        }
+
         // パラメーター上昇
         Buffs[(int)BuffType.AttackUp] += amount;
         Buffs[(int)BuffType.DefUp] += amount;
@@ -650,6 +700,12 @@ public class PlayerController : MonoBehaviour, IDamageable
             _coroutines[(int)SliderType.PlayerEnergySlider] = StartCoroutine(_gameController.UpdateSlider(SliderType.PlayerEnergySlider, _currentEnergy, beforeValue, _maxEnergy));
 
             yield return new WaitForSeconds(0.1f);
+        }
+
+        // 属性を物理に変換
+        foreach (var hitBox in _hitBoxs)
+        {
+            hitBox.DamageType = DamageType.PhysDamage;
         }
 
         // パラメーターを元に戻す
@@ -722,6 +778,7 @@ public class PlayerController : MonoBehaviour, IDamageable
     {
         _defeated = true;
         _playerAnimator.SetTrigger("Death");
+        StopMovement();
         AttackColliderAllOff();
         _gameController.GameSet(BattleResult.Lose);// GameControllerに通知を出す
     }

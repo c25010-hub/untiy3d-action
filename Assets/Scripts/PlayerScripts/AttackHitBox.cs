@@ -14,10 +14,13 @@ public class AttackHitBox : MonoBehaviour
     [SerializeField] private PlayerController _playerController;
     [SerializeField] private PlayerDataSO _playerData;
     [SerializeField] private Collider _collider;
+
     private float _damageMultiplier;
 
     // UŒ‚‚Ì‘ÎÛ‚ÌID
     private HashSet<int> _hitEnemies = new HashSet<int>();
+    
+    public DamageType DamageType = DamageType.PhysDamage;
 
     private void Awake()
     {
@@ -69,7 +72,7 @@ public class AttackHitBox : MonoBehaviour
                 if (damageable != null)
                 {
                     int damage = _playerController.CalculateDamage(_damageMultiplier);
-                    damageable.TakeDamage(damage, DamageType.PhysDamage);
+                    damageable.TakeDamage(damage, DamageType);
 
                     // ƒGƒlƒ‹ƒM[‰ñ•œ
                     _playerController.ChargeEnergy(_hitBoxType);

@@ -17,6 +17,7 @@ MonoBehaviour:
   _baseDef: 52
   _baseEnergy: 100
   _baseStamina: 100
+  _toughnessStrippingValue: 0.25
   _basePhysResist: 0.1
   _baseEnergyResist: 0.2
   _baseCritRate: 0.5

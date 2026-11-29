@@ -1,5 +1,6 @@
 ﻿using System.Collections;
 using System.Linq;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -61,6 +62,7 @@ public class TurretController : MonoBehaviour, IDamageable
     [SerializeField] private GameObject _turretMount; // 頭部の取付部位
     [SerializeField] private GameObject[] _muzzles = new GameObject[4];
     [SerializeField] private Image _turretSlider;
+    [SerializeField]private TextMeshProUGUI _damageText;
     [SerializeField] private Material[] _turretSliderMaterial = new Material[2];
     [SerializeField] private Collider _turretCollider;
 
@@ -73,7 +75,7 @@ public class TurretController : MonoBehaviour, IDamageable
     private Coroutine _reGenerateEnergy, _generateTurretAsync;
     private Camera _mainCamera;
 
-    [SerializeField] private float _upperOffset, _rightOffset;
+    [SerializeField] private float _sliderUpperOffset, _sliderRightOffset, _textUpperOffset, _textRightOffset;
     private float _rotationSpeed  = 10;    // 回転速度
     private float _firstShotMultiplier = 1;// ダメージ倍率
     private float _laserSpeed = 17f;       // レーザーの速度
@@ -108,6 +110,7 @@ public class TurretController : MonoBehaviour, IDamageable
         SetBattleScene();
 
         _turretShield.gameObject.SetActive(false);
+        _damageText.gameObject.SetActive(false);
         this.gameObject.SetActive(false);
     }
 
@@ -472,12 +475,19 @@ public class TurretController : MonoBehaviour, IDamageable
         Debug.Log("エネルギー：充填完了");
     }
 
-    //=================================== スライダーの追従処理 =====================================
+    //=================================== UIの追従処理 =====================================
+    
     private void UpdateSliderPosition()
     {
-        Vector3 targetPosition = this.transform.position + Vector3.up * _upperOffset + _mainCamera.transform.transform.right * _rightOffset;
+        // スライダーの追従処理
+        Vector3 targetPosition = this.transform.position + Vector3.up * _sliderUpperOffset + _mainCamera.transform.transform.right * _sliderRightOffset;
         Vector3 screenPosition = _mainCamera.WorldToScreenPoint(targetPosition);
         _turretSlider.rectTransform.position = screenPosition;
+
+        // ダメージテキストの追従処理
+        targetPosition = this.transform.position + Vector3.up * _textUpperOffset + _mainCamera.transform.transform.right * _textRightOffset;
+        screenPosition = _mainCamera.WorldToScreenPoint(targetPosition);
+        _damageText.rectTransform.position = screenPosition;
     }
 
     //=================================== ダメージ計算処理・取得処理 =====================================

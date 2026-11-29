@@ -14,19 +14,22 @@ public class HomeController : LoadingController
 {
     //=================================== プレイヤーのステータス =====================================
     // 基礎ステータス
-    private int _playerHp;
-    private int _playerAtk;
-    private int _playerDef;
-    private int _playerEnergy;
-    private int _playerStamina;
+    private int _playerBaseHp;
+    private int _playerBaseAtk;
+    private int _playerBaseDef;
+    private int _playerBaseEnergy;
+    private int _playerBaseStamina;
+
+    // 削靭値
+    private float _toughnessStrippingValue;
 
     // 耐性
-    private float _playerPhysResist;  // 物理耐性
-    private float _playerEnergyResist;// エネルギー耐性
+    private float _playerBasePhysResist;  // 物理耐性
+    private float _playerBaseEnergyResist;// エネルギー耐性
 
     // クリティカル
-    private float _playerCritRate;
-    private float _playerCritDamage;
+    private float _playerBaseCritRate;
+    private float _playerBaseCritDamage;
 
     // 累乗倍率
     private float _playerStatusExponent; // ステータスを累乗する値
@@ -38,6 +41,7 @@ public class HomeController : LoadingController
     private int _playerResultEnergy;
     private int _playerResultStamina;
 
+    private float _playerResultToughnessStrippingValue;
     private float _playerResultPhysResist;
     private float _playerResultEnergyResist;
     private float _playerResultCritRate;
@@ -45,17 +49,17 @@ public class HomeController : LoadingController
 
     //=================================== ボスのステータス =====================================
     // 基礎ステータス
-    private int _bossHp;
-    private int _bossAtk;
-    private int _bossDef;
+    private int _bossBaseHp;
+    private int _bossBaseAtk;
+    private int _bossBaseDef;
 
     // 耐性
-    private float _bossPhysResist;  // 物理耐性
-    private float _bossEnergyResist;// エネルギー耐性
+    private float _bossBasePhysResist;  // 物理耐性
+    private float _bossBaseEnergyResist;// エネルギー耐性
 
     // クリティカル
-    private float _bossCritRate;
-    private float _bossCritDamage;
+    private float _bossBaseCritRate;
+    private float _bossBaseCritDamage;
 
     // 累乗倍率
     private float _bossStatusExponent; // ステータスを累乗する値
@@ -82,8 +86,8 @@ public class HomeController : LoadingController
     [SerializeField] private RawImage[] _characterCursor = new RawImage[2];
     [SerializeField] private RawImage[] _difficultyCursor = new RawImage[3];
     [SerializeField] private RawImage[] _homeUIs = new RawImage[10];
-    [SerializeField] private RawImage[] _statusUIs = new RawImage[2];
-    [SerializeField] private TextMeshProUGUI[] _statusTexts = new TextMeshProUGUI[9];
+    [SerializeField] private RawImage[] _playerStatusUIs = new RawImage[3];
+    [SerializeField] private TextMeshProUGUI[] _statusTexts = new TextMeshProUGUI[10];
     [SerializeField] private RawImage _startButton;
     [SerializeField] private TextMeshProUGUI Expltext;
     [SerializeField] private GameObject[] Doors = new GameObject[2];
@@ -153,19 +157,22 @@ public class HomeController : LoadingController
         }
 
         // 基礎ステータス
-        _playerHp = _playerData.BaseHp;
-        _playerAtk = _playerData.BaseAtk;
-        _playerDef = _playerData.BaseDef;
-        _playerEnergy = _playerData.BaseEnergy;
-        _playerStamina = _playerData.BaseStamina;
+        _playerBaseHp = _playerData.BaseHp;
+        _playerBaseAtk = _playerData.BaseAtk;
+        _playerBaseDef = _playerData.BaseDef;
+        _playerBaseEnergy = _playerData.BaseEnergy;
+        _playerBaseStamina = _playerData.BaseStamina;
+
+        // 削靭値
+        _toughnessStrippingValue = _playerData.ToughnessStrippingValue;
 
         // 耐性
-        _playerPhysResist = _playerData.BasePhysResist;
-        _playerEnergyResist = _playerData.BaseEnergyResist;
+        _playerBasePhysResist = _playerData.BasePhysResist;
+        _playerBaseEnergyResist = _playerData.BaseEnergyResist;
 
         // クリティカル
-        _playerCritRate = _playerData.BaseCritRate;
-        _playerCritDamage = _playerData.BaseCritDamage;
+        _playerBaseCritRate = _playerData.BaseCritRate;
+        _playerBaseCritDamage = _playerData.BaseCritDamage;
 
         // 累乗倍率
         _playerStatusExponent = _playerData.StatusExponent;
@@ -178,17 +185,17 @@ public class HomeController : LoadingController
         }
 
         // 基礎ステータス
-        _bossHp = _bossData.BaseHp;
-        _bossAtk = _bossData.BaseAtk;
-        _bossDef = _bossData.BaseDef;
+        _bossBaseHp = _bossData.BaseHp;
+        _bossBaseAtk = _bossData.BaseAtk;
+        _bossBaseDef = _bossData.BaseDef;
 
         // 耐性
-        _bossPhysResist = _bossData.BasePhysResist ;
-        _bossEnergyResist = _bossData.BaseEnergyResist;
+        _bossBasePhysResist = _bossData.BasePhysResist ;
+        _bossBaseEnergyResist = _bossData.BaseEnergyResist;
 
         // クリティカル
-        _bossCritRate = _bossData.BaseCritRate;
-        _bossCritDamage = _bossData.BaseCritDamage;
+        _bossBaseCritRate = _bossData.BaseCritRate;
+        _bossBaseCritDamage = _bossData.BaseCritDamage;
 
         // 累乗倍率
         _bossStatusExponent = _bossData.StatusExponent;
@@ -265,34 +272,35 @@ public class HomeController : LoadingController
     {
         // プレイヤー
         // ステータスを計算： 基礎ステータス = 対象ステータス x (ステージレベル x 0.2) 0.5乗
-        _playerResultHp = Mathf.RoundToInt(_playerHp * Mathf.Pow(_stageLevel * _stageLevelMultiplier, _playerStatusExponent));
-        _playerResultAtk = Mathf.RoundToInt(_playerAtk * Mathf.Pow(_stageLevel * _stageLevelMultiplier, _playerStatusExponent));
-        _playerResultDef = Mathf.RoundToInt(_playerDef * Mathf.Pow(_stageLevel * _stageLevelMultiplier, _playerStatusExponent));
-        _playerResultEnergy = _playerEnergy;
-        _playerResultStamina = _playerStamina;
+        _playerResultHp = Mathf.RoundToInt(_playerBaseHp * Mathf.Pow(_stageLevel * _stageLevelMultiplier, _playerStatusExponent));
+        _playerResultAtk = Mathf.RoundToInt(_playerBaseAtk * Mathf.Pow(_stageLevel * _stageLevelMultiplier, _playerStatusExponent));
+        _playerResultDef = Mathf.RoundToInt(_playerBaseDef * Mathf.Pow(_stageLevel * _stageLevelMultiplier, _playerStatusExponent));
+        _playerResultEnergy = _playerBaseEnergy;
+        _playerResultStamina = _playerBaseStamina;
 
-        _playerResultPhysResist = _playerPhysResist;
-        _playerResultEnergyResist = _playerEnergyResist;
-        _playerResultCritRate = Mathf.Clamp01(_playerCritRate);
+        _playerResultToughnessStrippingValue = _toughnessStrippingValue;
+        _playerResultPhysResist = _playerBasePhysResist;
+        _playerResultEnergyResist = _playerBaseEnergyResist;
+        _playerResultCritRate = Mathf.Clamp01(_playerBaseCritRate);
         // 会心ダメージ = 基礎倍率 + (ステージレベル x 0.2) 0.5乗
-        _playerResultCritDamage = _playerCritDamage * Mathf.Pow(_stageLevel * _stageLevelMultiplier, _playerStatusExponent);
+        _playerResultCritDamage = _playerBaseCritDamage * Mathf.Pow(_stageLevel * _stageLevelMultiplier, _playerStatusExponent);
 
         // ボス
         // ステータスを計算： 基礎ステータス = 対象ステータス x (ステージレベル x 0.2) 0.6乗
-        _bossResultHp = Mathf.RoundToInt(_bossHp * Mathf.Pow(_stageLevel * _stageLevelMultiplier, _bossStatusExponent));
-        _bossResultAtk = Mathf.RoundToInt(_bossAtk * Mathf.Pow(_stageLevel * _stageLevelMultiplier, _bossStatusExponent));
-        _bossResultDef = Mathf.RoundToInt(_bossDef * Mathf.Pow(_stageLevel * _stageLevelMultiplier, _bossStatusExponent));
+        _bossResultHp = Mathf.RoundToInt(_bossBaseHp * Mathf.Pow(_stageLevel * _stageLevelMultiplier, _bossStatusExponent));
+        _bossResultAtk = Mathf.RoundToInt(_bossBaseAtk * Mathf.Pow(_stageLevel * _stageLevelMultiplier, _bossStatusExponent));
+        _bossResultDef = Mathf.RoundToInt(_bossBaseDef * Mathf.Pow(_stageLevel * _stageLevelMultiplier, _bossStatusExponent));
 
-        _bossResultPhysResist = _bossPhysResist;
-        _bossResultEnergyResist = _bossEnergyResist;
-        _bossResultCritRate = Mathf.Clamp01(_bossCritRate);
+        _bossResultPhysResist = _bossBasePhysResist;
+        _bossResultEnergyResist = _bossBaseEnergyResist;
+        _bossResultCritRate = Mathf.Clamp01(_bossBaseCritRate);
         // 会心ダメージ = 基礎倍率 x (ステージレベル x 0.2) 0.6乗
-        _bossResultCritDamage = _bossCritDamage;
+        _bossResultCritDamage = _bossBaseCritDamage;
 
         if (characterType == CharacterType.Player)
         {
-            // 必要なテキストを表示
-            foreach (RawImage image in _statusUIs)
+            // プレイヤー専用のテキストを表示
+            foreach (RawImage image in _playerStatusUIs)
             {
                 image.gameObject.SetActive(true);
             }
@@ -308,11 +316,12 @@ public class HomeController : LoadingController
             _statusTexts[6].text = $"エネルギー耐性：{_playerResultEnergyResist * 100:F1}";
             _statusTexts[7].text = $"会心率：{_playerResultCritRate * 100:F1}";
             _statusTexts[8].text = $"会心ダメージ：{_playerResultCritDamage * 100:F1}";
+            _statusTexts[9].text = $"削靭値：{_playerResultToughnessStrippingValue * 100:F1}";
         }
         else
         {
-            // 不要なテキストを非表示
-            foreach (RawImage image in _statusUIs)
+            // プレイヤー専用のテキストを非表示
+            foreach (RawImage image in _playerStatusUIs)
             {
                 image.gameObject.SetActive(false);
             }
@@ -369,26 +378,27 @@ public class HomeController : LoadingController
         PlayerPrefs.SetFloat("StageLevelMultiplier", _stageLevelMultiplier);
 
         // プレイヤー
-        PlayerPrefs.SetInt("PlayerBaseHp", _playerResultHp);
-        PlayerPrefs.SetInt("PlayerBaseAtk", _playerResultAtk);
-        PlayerPrefs.SetInt("PlayerBaseDef", _playerResultDef);
-        PlayerPrefs.SetInt("PlayerBaseEnergy", _playerResultEnergy);
-        PlayerPrefs.SetInt("PlayerBaseStamina", _playerResultStamina);
+        PlayerPrefs.SetInt("PlayerHp", _playerResultHp);
+        PlayerPrefs.SetInt("PlayerAtk", _playerResultAtk);
+        PlayerPrefs.SetInt("PlayerDef", _playerResultDef);
+        PlayerPrefs.SetInt("PlayerEnergy", _playerResultEnergy);
+        PlayerPrefs.SetInt("PlayerStamina", _playerResultStamina);
 
-        PlayerPrefs.SetFloat("PlayerBasePhysResist", _playerResultPhysResist);
-        PlayerPrefs.SetFloat("PlayerBaseEnergyResist", _playerResultEnergyResist);
-        PlayerPrefs.SetFloat("PlayerBaseCritRate", _playerResultCritRate);
-        PlayerPrefs.SetFloat("PlayerBaseCritDamage", _playerResultCritDamage);
+        PlayerPrefs.SetFloat("PlayerToughnessStrippingValue", _playerResultToughnessStrippingValue);
+        PlayerPrefs.SetFloat("PlayerPhysResist", _playerResultPhysResist);
+        PlayerPrefs.SetFloat("PlayerEnergyResist", _playerResultEnergyResist);
+        PlayerPrefs.SetFloat("PlayerCritRate", _playerResultCritRate);
+        PlayerPrefs.SetFloat("PlayerCritDamage", _playerResultCritDamage);
 
         // ボス
-        PlayerPrefs.SetInt("BossBaseHp", _bossResultHp);
-        PlayerPrefs.SetInt("BossBaseAtk", _bossResultAtk);
-        PlayerPrefs.SetInt("BossBaseDef", _bossResultDef);
+        PlayerPrefs.SetInt("BossHp", _bossResultHp);
+        PlayerPrefs.SetInt("BossAtk", _bossResultAtk);
+        PlayerPrefs.SetInt("BossDef", _bossResultDef);
 
-        PlayerPrefs.SetFloat("BossBasePhysResist", _bossResultPhysResist);
-        PlayerPrefs.SetFloat("BossBaseEnergyResist", _bossResultEnergyResist);
-        PlayerPrefs.SetFloat("BossBaseCritRate", _bossResultCritRate);
-        PlayerPrefs.SetFloat("BossBaseCritDamage", _bossResultCritDamage);
+        PlayerPrefs.SetFloat("BossPhysResist", _bossResultPhysResist);
+        PlayerPrefs.SetFloat("BossEnergyResist", _bossResultEnergyResist);
+        PlayerPrefs.SetFloat("BossCritRate", _bossResultCritRate);
+        PlayerPrefs.SetFloat("BossCritDamage", _bossResultCritDamage);
     }
 
     //=================================== モーション処理 =====================================

@@ -1,7 +1,6 @@
 ﻿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngineInternal;
 
 public class BossController : MonoBehaviour, IDamageable
 {
@@ -93,24 +92,24 @@ public class BossController : MonoBehaviour, IDamageable
         int _stageLevel = PlayerPrefs.GetInt("StageLevel", 10);
         float _stageLevelMultiplier = PlayerPrefs.GetFloat("StageLevelMultiplier", 0.2f);
 
-        int _baseHp = PlayerPrefs.GetInt("BossBaseHp", _bossData.BaseHp);   // HP
-        int _baseAtk = PlayerPrefs.GetInt("BossBaseAtk", _bossData.BaseAtk);// 攻撃力
-        int _baseDef = PlayerPrefs.GetInt("BossBaseDef", _bossData.BaseDef);// 防御力
+        int _hp = PlayerPrefs.GetInt("BossHp", _bossData.BaseHp);   // HP
+        int _atk = PlayerPrefs.GetInt("BossAtk", _bossData.BaseAtk);// 攻撃力
+        int _def = PlayerPrefs.GetInt("BossDef", _bossData.BaseDef);// 防御力
 
-        float _basePhysResist = PlayerPrefs.GetFloat("BossBasePhysResist", _bossData.BasePhysResist);      // 物理耐性
-        float _baseEnergyResist = PlayerPrefs.GetFloat("BossBaseEnergyResist", _bossData.BaseEnergyResist);// エネルギー耐性
-        float _baseCritRate = PlayerPrefs.GetFloat("BossBaseCritRate", _bossData.BaseCritRate);      // 会心率
-        float _baseCritDamage = PlayerPrefs.GetFloat("BossBaseCritDamage", _bossData.BaseCritDamage);// 会心ダメージ
+        float _physResist = PlayerPrefs.GetFloat("BossPhysResist", _bossData.BasePhysResist);      // 物理耐性
+        float _energyResist = PlayerPrefs.GetFloat("BossEnergyResist", _bossData.BaseEnergyResist);// エネルギー耐性
+        float _critRate = PlayerPrefs.GetFloat("BossCritRate", _bossData.BaseCritRate);      // 会心率
+        float _critDamage = PlayerPrefs.GetFloat("BossCritDamage", _bossData.BaseCritDamage);// 会心ダメージ
 
         // Max
-        _maxHp = _baseHp;
-        _maxAtk = _baseAtk;
-        _maxDef = _baseDef;
+        _maxHp = _hp;
+        _maxAtk = _atk;
+        _maxDef = _def;
 
-        _maxPhysResist = _basePhysResist;    // 物理耐性
-        _maxEnergyResist = _baseEnergyResist;// エネルギー耐性
-        _maxCritRate = _baseCritRate;
-        _maxCritDamage = _baseCritDamage;
+        _maxPhysResist = _physResist;    // 物理耐性
+        _maxEnergyResist = _energyResist;// エネルギー耐性
+        _maxCritRate = _critRate;
+        _maxCritDamage = _critDamage;
 
         // 現在値
         _currentHp = _maxHp;

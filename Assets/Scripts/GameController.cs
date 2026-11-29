@@ -15,6 +15,13 @@ public enum SliderType
     TurretRightEnergySlider = 6,
 }
 
+public enum ToughnessSliderType
+{
+    BossToughnessSlider = 0,
+    LeftToughnessSlider = 1,
+    RightToughnessSlider = 2,
+}
+
 public enum BattleResult
 {
     Win = 0,
@@ -37,6 +44,8 @@ public class GameController : LoadingController
     [SerializeField] private TurretController[] _turretControllers = new TurretController[System.Enum.GetValues(typeof(TurretType)).Length];
     // NOTE: SliderType‚Æ“¯‚¶‡”Ô‚ÅŠi”[‚µ‚ëI
     [SerializeField] private Slider[] _sliders = new Slider[System.Enum.GetValues(typeof(SliderType)).Length];
+    // NOTE: ToughnessSliderType‚Æ“¯‚¶‡”Ô‚ÅŠi”[‚µ‚ëI
+    [SerializeField] private Slider[] _toughnessSliders = new Slider[System.Enum.GetValues(typeof(ToughnessSliderType)).Length];
     [SerializeField] private Slider[] _trailSliders = new Slider[System.Enum.GetValues(typeof(SliderType)).Length];
     //[SerializeField] private Image[] _glowImages = new Image[System.Enum.GetValues(typeof(SliderType)).Length];
     [SerializeField] private Image _staminaBackground;
@@ -157,7 +166,6 @@ public class GameController : LoadingController
     public IEnumerator UpdateSlider(SliderType sliderTyp, int currentValue, int beforeValue, int maxValue)
     {
         if (_sliders == null) yield break;
-
         int index = (int)sliderTyp;
 
         if (index < 0 || index >= _sliders.Length) yield break;
@@ -166,13 +174,6 @@ public class GameController : LoadingController
         TextMeshProUGUI valueText = _sliderValueTexts[index];
 
         if (!slider || maxValue <= 0) yield break;
-
-        // HPƒQ[ƒW‚©‚Ç‚¤‚©
-        bool isHpSlider =
-            sliderTyp == SliderType.PlayerHpSlider ||
-            sliderTyp == SliderType.BossHpSlider ||
-            sliderTyp == SliderType.TurretLeftHpSlider ||
-            sliderTyp == SliderType.TurretRightHpSlider;
 
         float duration = 0.5f;
         float elapsedTime = 0f;
@@ -183,7 +184,7 @@ public class GameController : LoadingController
         bool isDamage = currentValue < beforeValue;
 
         // HP‰ñ•œ‚Í’x‰„ƒQ[ƒW‚àˆê‚É“®‚©‚·
-        if (isHpSlider && !isDamage)
+        if (!isDamage)
         {
             _trailSliders[index].value = start;
         }
@@ -215,12 +216,12 @@ public class GameController : LoadingController
             switch (sliderTyp)
             {
                 case SliderType.PlayerHpSlider:
-                case SliderType.TurretLeftHpSlider:
-                case SliderType.TurretRightHpSlider:
                     valueText.SetText("{0:0}", value * maxValue);
                     break;
 
                 case SliderType.BossHpSlider:
+                case SliderType.TurretLeftHpSlider:
+                case SliderType.TurretRightHpSlider:
                     valueText.SetText("");
                     break;
 
@@ -266,6 +267,40 @@ public class GameController : LoadingController
         //    color.a = 0f;
         //    _glowImages[index].color = color;
         //}
+    }
+
+    /// <summary>
+    /// c‚èx«’l‚ğƒXƒ‰ƒCƒ_[‚É”½‰f‚·‚é
+    /// </summary>
+    public IEnumerator UpdateToughnessSlider(ToughnessSliderType sliderTyp, int currentValue, int beforeValue, int maxValue)
+    {
+        if (_toughnessSliders == null) yield break;
+        int index = (int)sliderTyp;
+
+        if (index < 0 || index >= _toughnessSliders.Length) yield break;
+        Slider slider = _sliders[index];
+
+        if (!slider || maxValue <= 0) yield break;
+
+        float duration = 0.5f;
+        float elapsedTime = 0f;
+
+        float start = Mathf.Clamp01((float)beforeValue / maxValue);
+        float target = Mathf.Clamp01((float)currentValue / maxValue);
+
+        while (elapsedTime < duration)
+        {
+            elapsedTime += Time.deltaTime;
+
+            float t = elapsedTime / duration;
+            float value = Mathf.SmoothStep(start, target, t);
+
+            slider.value = value;
+
+            yield return null;
+        }
+
+        slider.value = target;
     }
 
     /// <summary>
