@@ -13,10 +13,8 @@ public class PlayerController : MonoBehaviour, IDamageable
     private int _maxEnergy;
     private int _maxStamina;
 
-    private float _maxToughnessStrippingValue;// 削靭値
-
-    private float _maxPhysResist;  // 物理耐性
-    private float _maxEnergyResist;// エネルギー耐性
+    private float _maxPhysResist;      // 物理耐性
+    private float _maxElectronicResist;// 電子耐性
 
     private float _maxCritRate;  // 0.0～1.0で管理 (0.05 = 5%)
     private float _maxCritDamage;// 0.5 = 50%
@@ -28,18 +26,11 @@ public class PlayerController : MonoBehaviour, IDamageable
     private int _currentEnergy;
     private int _currentStamina;
 
-    private float _currentToughnessStrippingValue;// 削靭値
-
-    private float _currentPhysResist;  // 物理耐性
-    private float _currentEnergyResist;// エネルギー耐性
+    private float _currentPhysResist;      // 物理耐性
+    private float _currentElectronicResist;// 電子耐性
 
     private float _currentCritRate;  // 0.0～1.0で管理 (0.05 = 5%)
     private float _currentCritDamage;// 0.5 = 50%
-
-    //=================================== 参照用プロパティ =====================================
-    public int CurrentHp => _currentHp;
-    public int CurrentEnergy => _currentEnergy;
-    public int CurrentStamina => _currentStamina;
 
     //=================================== バフ増加値 =====================================
     private float [] Buffs = new float[Enum.GetValues(typeof(BuffType)).Length];
@@ -54,7 +45,7 @@ public class PlayerController : MonoBehaviour, IDamageable
     [SerializeField] private GameObject _sword;
     [SerializeField] private GameObject[] _guns = new GameObject[2];
     [SerializeField] private GameObject _powerBoostEffect;
-    [SerializeField] private AttackHitBox[] _hitBoxs = new AttackHitBox[3];
+    [SerializeField] private PlayerHitBox[] _hitBoxs = new PlayerHitBox[3];
     [SerializeField] private Image _staminaBackground;
     [SerializeField] private CanvasGroup _staminaCanvasGroup;
     [SerializeField] private LookAt _lookAt;
@@ -71,6 +62,7 @@ public class PlayerController : MonoBehaviour, IDamageable
     private int _shotCost = 2;
 
     [SerializeField] private float _upperOffset, _rightOffset;
+    private float _toughnessStrippingValue;// 削靭値
     private float _horizontal;
     private float _vertical;
     private float _gunfireRange = 500f;
@@ -155,9 +147,8 @@ public class PlayerController : MonoBehaviour, IDamageable
         int _energy = PlayerPrefs.GetInt("PlayerEnergy", _playerData.BaseEnergy);
         int _stamina = PlayerPrefs.GetInt("PlayerStamina", _playerData.BaseStamina);
 
-        float _toughnessStrippingValue = PlayerPrefs.GetFloat("PlayerToughnessStrippingValue", _playerData.ToughnessStrippingValue);
         float _physResist = PlayerPrefs.GetFloat("PlayerPhysResist", _playerData.BasePhysResist);
-        float _energyResist = PlayerPrefs.GetFloat("PlayerEnergyResist", _playerData.BaseEnergyResist);
+        float _electronicResist = PlayerPrefs.GetFloat("PlayerElectronicResist", _playerData.BaseElectronicResist);
         float _critRate = PlayerPrefs.GetFloat("PlayerCritRate", _playerData.BaseCritRate);
         float _critDamage = PlayerPrefs.GetFloat("PlayerCritDamage", _playerData.BaseCritDamage);
 
@@ -167,9 +158,8 @@ public class PlayerController : MonoBehaviour, IDamageable
         _maxDef = _def;
         _maxEnergy = _energy;
         _maxStamina = _stamina;
-        _maxToughnessStrippingValue = _toughnessStrippingValue;
         _maxPhysResist = _physResist;
-        _maxEnergyResist = _energyResist;
+        _maxElectronicResist = _electronicResist;
         _maxCritRate = _critRate;
         _maxCritDamage = _critDamage;
 
@@ -177,12 +167,19 @@ public class PlayerController : MonoBehaviour, IDamageable
         _currentHp = _maxHp;
         _currentAtk = _maxAtk;
         _currentDef = _maxDef;
-        _currentToughnessStrippingValue = _maxToughnessStrippingValue;
         _currentStamina = _maxStamina;
         _currentPhysResist = _maxPhysResist;
-        _currentEnergyResist = _maxEnergyResist;
+        _currentElectronicResist = _maxElectronicResist;
         _currentCritRate = _maxCritRate;
         _currentCritDamage = _maxCritDamage;
+
+        // 削靭値
+        _toughnessStrippingValue = _atk * 0.82f;
+
+        foreach (var hitBox in _hitBoxs)
+        {
+            hitBox.SetToughnessStrippingValue(_toughnessStrippingValue);
+        }
 
         // HPをUIに反映する
         int beforeValue = _currentHp;
@@ -278,7 +275,7 @@ public class PlayerController : MonoBehaviour, IDamageable
                 {
                     float multiplier = _playerData.FirstShotMultiplier;
 
-                    damageable.TakeDamage(CalculateDamage(multiplier), DamageType.EnergyDamage);
+                    damageable.TakeDamage(DamageType.ElectronicDamage, CalculateDamage(multiplier), _toughnessStrippingValue);
                 }
             }
         }
@@ -331,9 +328,7 @@ public class PlayerController : MonoBehaviour, IDamageable
             Input.GetKey(KeyCode.UpArrow) ||
             Input.GetKey(KeyCode.DownArrow) ||
             Input.GetKey(KeyCode.LeftArrow) ||
-            Input.GetKey(KeyCode.RightArrow) ||
-            Input.GetKey(KeyCode.LeftShift) ||
-            Input.GetKey(KeyCode.RightShift))
+            Input.GetKey(KeyCode.RightArrow))
         {
             if (!_avoidance) _playerRushVelocity = Vector3.zero;
         }
@@ -681,7 +676,7 @@ public class PlayerController : MonoBehaviour, IDamageable
         // 属性をエネルギーに変換
         foreach (var hitBox in _hitBoxs)
         {
-            hitBox.DamageType = DamageType.EnergyDamage;
+            hitBox.DamageType = DamageType.ElectronicDamage;
         }
 
         // パラメーター上昇
@@ -727,8 +722,9 @@ public class PlayerController : MonoBehaviour, IDamageable
     }
 
     // ダメージを受け取る：(受けたダメージ - 防御力 x (1 + 防御力バフ)) x (1 - 耐性%)
-    public void TakeDamage(int damage, DamageType damageType)
+    public void TakeDamage(DamageType damageType, int damage, float toughnessStrippingValue)
     {
+        if (!isActiveAndEnabled) return;
         if (_defeated) return;
         if (_currentHp <= 0) return;
 
@@ -745,9 +741,9 @@ public class PlayerController : MonoBehaviour, IDamageable
             {
                 targetResist = _currentPhysResist;
             }
-            else if (damageType == DamageType.EnergyDamage)
+            else if (damageType == DamageType.ElectronicDamage)
             {
-                targetResist = _currentEnergyResist;
+                targetResist = _currentElectronicResist;
             }
 
             float baseDamage = Mathf.Max(damage - _currentDef * (1 + Buffs[(int)BuffType.DefUp]), 1f);

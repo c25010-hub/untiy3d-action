@@ -8,7 +8,7 @@ public enum BossHitBoxType
     Attack3 = 2
 }
 
-public class BossAttackHitBox : MonoBehaviour
+public class BossHitBox : MonoBehaviour
 {
     [SerializeField] private BossHitBoxType _hitBoxType;
     [SerializeField] private BossController _bossController;
@@ -41,16 +41,21 @@ public class BossAttackHitBox : MonoBehaviour
                 break;
         }
 
-        Debug.Log($"ダメージ倍率：{_damageMultiplier}");
         HitBoxOff();
     }
 
+    /// <summary>
+    /// ヒットボックスを有効化
+    /// </summary>
     public void HitBoxOn()
     {
         _hitEnemies.Clear();
         _collider.enabled = true;
     }
 
+    /// <summary>
+    /// ヒットボックスを無効化
+    /// </summary>
     public void HitBoxOff()
     {
         _collider.enabled = false;
@@ -69,7 +74,7 @@ public class BossAttackHitBox : MonoBehaviour
                 if (damageable != null)
                 {
                     int damage = _bossController.CalculateDamage(_damageMultiplier);
-                    damageable.TakeDamage(damage, DamageType.PhysDamage);
+                    damageable.TakeDamage (DamageType.PhysDamage, damage, 0f);
                 }
             }
         }

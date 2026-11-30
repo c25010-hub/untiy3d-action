@@ -11,8 +11,8 @@ public class BossDataSO : ScriptableObject
     [SerializeField] private int _baseDef;
 
     [Header("耐性")]
-    [SerializeField] private float _basePhysResist;  // 物理耐性
-    [SerializeField] private float _baseEnergyResist;// エネルギー耐性
+    [SerializeField] private float _basePhysResist;      // 物理耐性
+    [SerializeField] private float _baseElectronicResist;// 電子耐性
 
     [Header("クリティカル")]
     [SerializeField] private float _baseCritRate;
@@ -38,8 +38,8 @@ public class BossDataSO : ScriptableObject
     public int BaseDef => Mathf.RoundToInt(_baseDef * _defBaseMultiplier);
 
     // 耐性
-    public float BasePhysResist => _basePhysResist;    // 物理耐性
-    public float BaseEnergyResist => _baseEnergyResist;// エネルギー耐性
+    public float BasePhysResist => _basePhysResist;            // 物理耐性
+    public float BaseElectronicResist => _baseElectronicResist;// 電子耐性
 
     // クリティカル
     public float BaseCritRate => _baseCritRate;

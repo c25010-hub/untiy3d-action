@@ -1,12 +1,11 @@
 public enum DamageType
 {
     PhysDamage = 0,
-    EnergyDamage = 1
+    ElectronicDamage = 1
 }
 
 public interface IDamageable
 {
     // ƒ_ƒ[ƒW‚ğó‚¯æ‚éŠÖ”
-    void TakeDamage(int Damage, DamageType damageType);
+    void TakeDamage(DamageType damageType, int Damage, float toughnessStrippingValue);
 }
-

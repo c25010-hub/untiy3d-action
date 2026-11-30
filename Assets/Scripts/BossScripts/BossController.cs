@@ -9,41 +9,38 @@ public class BossController : MonoBehaviour, IDamageable
     private int _maxAtk;
     private int _maxDef;
 
-    private float _maxPhysResist;  // 物理耐性
-    private float _maxEnergyResist;// エネルギー耐性
+    private float _maxPhysResist;      // 物理耐性
+    private float _maxElectronicResist;// 電子耐性
 
     private float _maxCritRate;  // 0.0～1.0で管理 (0.05 = 5%)
     private float _maxCritDamage;// 0.5 = 50%
+
+    // NOTE:クラス内で格納
+    private float _maxToughnessValue;// 靭性値
 
     //=================================== ステータス (現在値) =====================================
     private int _currentHp;
     private int _currentAtk;
     private int _currentDef;
 
-    private float _currentPhysResist;  // 物理耐性
-    private float _currentEnergyResist;// エネルギー耐性
+    private float _currentPhysResist;      // 物理耐性
+    private float _currentElectronicResist;// 電子耐性
 
     private float _currentCritRate;  // 0.0～1.0で管理 (0.05 = 5%)
     private float _currentCritDamage;// 0.5 = 50%
 
-    //=================================== 参照用プロパティ =====================================
-    public int MaxHp => _maxHp;
-    public int MaxAtk => _maxAtk;
-    public int MaxDef => _maxDef;
-    public float MaxPhysResist => _maxPhysResist;
-    public float MaxEnergyResist => _maxEnergyResist;
-    public float MaxCritRate => _maxCritRate;
-    public float MaxCritDamage => _maxCritDamage;
+    // NOTE:クラス内で格納
+    private float _currentToughnessValue;// 靭性値
 
     //=================================== フィールド =====================================
     [SerializeField] private GameController _gameController;
     [SerializeField] private BossDataSO _bossData;
-    [SerializeField] private BossAttackHitBox[] _hitBoxes = new BossAttackHitBox[3];
+    [SerializeField] private BossHitBox[] _hitBoxes = new BossHitBox[3];
     [SerializeField] private Animator _bossAnimator;
     [SerializeField] private Transform _playerTransform;
     public Transform PlayerTransform => _playerTransform;
 
-    private Coroutine _selectAttackPattern;
+    private Coroutine _selectAttackPattern, _updateToughnessSlider;
 
     private string[] _bossAttackPatterns = new string[6]
     {
@@ -61,10 +58,12 @@ public class BossController : MonoBehaviour, IDamageable
     // SliderTypの容量に合わせる
     private Coroutine[] _coroutines = new Coroutine[System.Enum.GetValues(typeof(SliderType)).Length];
 
-    private float AttackRecastTime = 3;
+    private float _damageReductionValue = 0.35f ;// 靭性によるダメージ軽減量
+    private float _attackRecastTime = 3;
     private float _rotateSpeed = 1.5f;
     private float _maxRotateAngle = 15f;
 
+    private bool _toughnessIsCharging = false;
     private bool _defeated = false;
     public bool Bossdefeated => _defeated;
 
@@ -74,6 +73,8 @@ public class BossController : MonoBehaviour, IDamageable
     {
         //  ステータスをセット
         SetStatus();
+
+        // 現在の角度を初期角度として格納
         _defaultRotation = transform.rotation;
     }
 
@@ -96,8 +97,8 @@ public class BossController : MonoBehaviour, IDamageable
         int _atk = PlayerPrefs.GetInt("BossAtk", _bossData.BaseAtk);// 攻撃力
         int _def = PlayerPrefs.GetInt("BossDef", _bossData.BaseDef);// 防御力
 
-        float _physResist = PlayerPrefs.GetFloat("BossPhysResist", _bossData.BasePhysResist);      // 物理耐性
-        float _energyResist = PlayerPrefs.GetFloat("BossEnergyResist", _bossData.BaseEnergyResist);// エネルギー耐性
+        float _physResist = PlayerPrefs.GetFloat("BossPhysResist", _bossData.BasePhysResist);                  // 物理耐性
+        float _electronicResist = PlayerPrefs.GetFloat("BossElectronicResist", _bossData.BaseElectronicResist);// 電子耐性
         float _critRate = PlayerPrefs.GetFloat("BossCritRate", _bossData.BaseCritRate);      // 会心率
         float _critDamage = PlayerPrefs.GetFloat("BossCritDamage", _bossData.BaseCritDamage);// 会心ダメージ
 
@@ -105,9 +106,8 @@ public class BossController : MonoBehaviour, IDamageable
         _maxHp = _hp;
         _maxAtk = _atk;
         _maxDef = _def;
-
         _maxPhysResist = _physResist;    // 物理耐性
-        _maxEnergyResist = _energyResist;// エネルギー耐性
+        _maxElectronicResist = _electronicResist;// エネルギー耐性
         _maxCritRate = _critRate;
         _maxCritDamage = _critDamage;
 
@@ -116,13 +116,19 @@ public class BossController : MonoBehaviour, IDamageable
         _currentAtk = _maxAtk;
         _currentDef = _maxDef;
         _currentPhysResist = _maxPhysResist;
-        _currentEnergyResist = _maxEnergyResist;
+        _currentElectronicResist = _maxElectronicResist;
         _currentCritRate = _maxCritRate;
         _currentCritDamage = _maxCritDamage;
 
+        //靭性値
+        _maxToughnessValue = _hp * 0.8f;
+        _currentToughnessValue = _maxToughnessValue;
+
         // HPをUIに反映する
-        int beforeValue = _currentHp;
-        _coroutines[(int)SliderType.BossHpSlider] = StartCoroutine(_gameController.UpdateSlider(SliderType.BossHpSlider, _currentHp, beforeValue, _maxHp));
+        _coroutines[(int)SliderType.BossHpSlider] = StartCoroutine(_gameController.UpdateSlider(SliderType.BossHpSlider, _currentHp, _currentHp, _maxHp));
+
+        // 靭性値をUIに反映する
+        _updateToughnessSlider = StartCoroutine(_gameController.UpdateToughnessSlider(ToughnessSliderType.BossToughnessSlider, _currentToughnessValue, _currentToughnessValue, _maxToughnessValue));
     }
 
     //=================================== イベント関数 =====================================
@@ -219,7 +225,7 @@ public class BossController : MonoBehaviour, IDamageable
     // 攻撃パターンを管理
     private IEnumerator SelectAttackPattern()
     {
-        yield return new WaitForSeconds(AttackRecastTime);
+        yield return new WaitForSeconds(_attackRecastTime);
 
         if (!_defeated)
         {
@@ -241,40 +247,87 @@ public class BossController : MonoBehaviour, IDamageable
     }
 
     // ダメージを受け取る：(受けたダメージ - 防御力) x (1 - 耐性%)
-    public void TakeDamage(int damage, DamageType damageType)
+    public void TakeDamage(DamageType damageType, int damage, float toughnessStrippingValue)
     {
+        if (!isActiveAndEnabled) return;
         if (_currentHp <= 0) return;
 
         // ダメージタイプに応じた耐性を取得する
         float targetResist = 0f;
 
-        if (damageType == DamageType.PhysDamage)
-        {
-            targetResist = _currentPhysResist;
-        }
-        else if (damageType == DamageType.EnergyDamage)
-        {
-            targetResist = _currentEnergyResist;
-        }
+        if (damageType == DamageType.PhysDamage) targetResist = _currentPhysResist;
+        else if (damageType == DamageType.ElectronicDamage) targetResist = _currentElectronicResist;
 
         float baseDamage = Mathf.Max(damage - _currentDef, 1f);
         int finalDamage = Mathf.RoundToInt(baseDamage * (1f - targetResist));
         finalDamage = Mathf.Max(finalDamage, 1);
+        float reducedDamage = finalDamage;
 
+        if (_currentToughnessValue > 0)
+        {
+            // ダメージ軽減
+            reducedDamage = finalDamage * _damageReductionValue;
+            
+            if (!_toughnessIsCharging)
+            {
+                float beforeToughnessValue = _currentToughnessValue;
+
+                // 靭性を削る
+                _currentToughnessValue = Mathf.Max(_currentToughnessValue - toughnessStrippingValue, 0);
+
+                // 靭性値をUIに反映する
+                if (_updateToughnessSlider != null) StopCoroutine(_updateToughnessSlider);
+                _updateToughnessSlider = StartCoroutine(_gameController.UpdateToughnessSlider(ToughnessSliderType.BossToughnessSlider, _currentToughnessValue, beforeToughnessValue, _maxToughnessValue));
+            }
+        }
+
+        finalDamage = Mathf.RoundToInt(reducedDamage);
         int beforeValue = _currentHp;
-
         // HPの変動と死亡処理
         _currentHp -= finalDamage;
         _currentHp = Mathf.Max(_currentHp, 0);
 
-        // プレイヤーの HP量を UIに反映する（GameController に通知を送る）
+        // ボスのHP量をUIに反映する（GameController に通知を送る）
         if (_coroutines[(int)SliderType.BossHpSlider] != null) StopCoroutine(_coroutines[(int)SliderType.BossHpSlider]);
         _coroutines[(int)SliderType.BossHpSlider] = StartCoroutine(_gameController.UpdateSlider(SliderType.BossHpSlider, _currentHp, beforeValue, _maxHp));
 
         if (_currentHp == 0)
         {
             Defeated();
+            return;
         }
+
+        // 靭性回復
+        if (_currentToughnessValue <= 0 && !_toughnessIsCharging)
+        {
+            _toughnessIsCharging = true;
+            StartCoroutine(ChargeToughnessValue());
+        }
+    }
+
+    //=================================== 靭性回復処理 =====================================
+    // 靭性回復処理
+    private IEnumerator ChargeToughnessValue()
+    {
+        yield return new WaitForSeconds(5f);
+
+        float chargeAmount = _maxToughnessValue / 200f;
+
+        while (_currentToughnessValue < _maxToughnessValue)
+        {
+            
+            float beforeValue = _currentToughnessValue;
+            _currentToughnessValue = Mathf.Max(_currentToughnessValue + chargeAmount, _maxToughnessValue);
+
+            // 靭性値を UIに反映する
+            if (_updateToughnessSlider != null) StopCoroutine(_updateToughnessSlider);
+            _updateToughnessSlider = StartCoroutine(_gameController.UpdateToughnessSlider(ToughnessSliderType.BossToughnessSlider, _currentToughnessValue, beforeValue, _maxToughnessValue));
+
+            yield return new WaitForSeconds(0.01f);
+        }
+
+        _currentToughnessValue = _maxToughnessValue;
+        _toughnessIsCharging = false;
     }
 
     //=================================== リタイア処理 =====================================

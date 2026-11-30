@@ -8,13 +8,14 @@ public enum HitBoxType
     ThirdStrikeMultiplier = 2,
 }
 
-public class AttackHitBox : MonoBehaviour
+public class PlayerHitBox : MonoBehaviour
 {
     [SerializeField] private HitBoxType _hitBoxType;
     [SerializeField] private PlayerController _playerController;
     [SerializeField] private PlayerDataSO _playerData;
     [SerializeField] private Collider _collider;
 
+    float _toughnessStrippingValue;
     private float _damageMultiplier;
 
     // 攻撃時の対象のID
@@ -44,16 +45,29 @@ public class AttackHitBox : MonoBehaviour
                 break;
         }
         
-        Debug.Log($"ダメージ倍率：{_damageMultiplier}");
         HitBoxOff();
     }
 
+    /// <summary>
+    /// 削靭値をヒットボックスに与える
+    /// </summary>
+    public void SetToughnessStrippingValue(float value)
+    {
+        _toughnessStrippingValue = value;
+    }
+
+    /// <summary>
+    /// ヒットボックスを有効化
+    /// </summary>
     public void HitBoxOn()
     {
         _hitEnemies.Clear();
         _collider.enabled = true;
     }
 
+    /// <summary>
+    /// ヒットボックスを無効化
+    /// </summary>
     public void HitBoxOff()
     {
         _collider.enabled = false;
@@ -72,7 +86,8 @@ public class AttackHitBox : MonoBehaviour
                 if (damageable != null)
                 {
                     int damage = _playerController.CalculateDamage(_damageMultiplier);
-                    damageable.TakeDamage(damage, DamageType);
+                    
+                    damageable.TakeDamage(DamageType, damage, _toughnessStrippingValue);
 
                     // エネルギー回復
                     _playerController.ChargeEnergy(_hitBoxType);

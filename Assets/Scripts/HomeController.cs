@@ -20,12 +20,9 @@ public class HomeController : LoadingController
     private int _playerBaseEnergy;
     private int _playerBaseStamina;
 
-    // 削靭値
-    private float _toughnessStrippingValue;
-
     // 耐性
-    private float _playerBasePhysResist;  // 物理耐性
-    private float _playerBaseEnergyResist;// エネルギー耐性
+    private float _playerBasePhysResist;      // 物理耐性
+    private float _playerBaseElectronicResist;// 電子耐性
 
     // クリティカル
     private float _playerBaseCritRate;
@@ -41,9 +38,8 @@ public class HomeController : LoadingController
     private int _playerResultEnergy;
     private int _playerResultStamina;
 
-    private float _playerResultToughnessStrippingValue;
     private float _playerResultPhysResist;
-    private float _playerResultEnergyResist;
+    private float _playerResultElectronicResist;
     private float _playerResultCritRate;
     private float _playerResultCritDamage;
 
@@ -54,8 +50,8 @@ public class HomeController : LoadingController
     private int _bossBaseDef;
 
     // 耐性
-    private float _bossBasePhysResist;  // 物理耐性
-    private float _bossBaseEnergyResist;// エネルギー耐性
+    private float _bossBasePhysResist;      // 物理耐性
+    private float _bossBaseElectronicResist;// 電子耐性
 
     // クリティカル
     private float _bossBaseCritRate;
@@ -70,7 +66,7 @@ public class HomeController : LoadingController
     private int _bossResultDef;
 
     private float _bossResultPhysResist;
-    private float _bossResultEnergyResist;
+    private float _bossResultElectronicResist;
     private float _bossResultCritRate;
     private float _bossResultCritDamage;
 
@@ -163,12 +159,9 @@ public class HomeController : LoadingController
         _playerBaseEnergy = _playerData.BaseEnergy;
         _playerBaseStamina = _playerData.BaseStamina;
 
-        // 削靭値
-        _toughnessStrippingValue = _playerData.ToughnessStrippingValue;
-
         // 耐性
         _playerBasePhysResist = _playerData.BasePhysResist;
-        _playerBaseEnergyResist = _playerData.BaseEnergyResist;
+        _playerBaseElectronicResist = _playerData.BaseElectronicResist;
 
         // クリティカル
         _playerBaseCritRate = _playerData.BaseCritRate;
@@ -191,7 +184,7 @@ public class HomeController : LoadingController
 
         // 耐性
         _bossBasePhysResist = _bossData.BasePhysResist ;
-        _bossBaseEnergyResist = _bossData.BaseEnergyResist;
+        _bossBaseElectronicResist = _bossData.BaseElectronicResist;
 
         // クリティカル
         _bossBaseCritRate = _bossData.BaseCritRate;
@@ -278,9 +271,8 @@ public class HomeController : LoadingController
         _playerResultEnergy = _playerBaseEnergy;
         _playerResultStamina = _playerBaseStamina;
 
-        _playerResultToughnessStrippingValue = _toughnessStrippingValue;
         _playerResultPhysResist = _playerBasePhysResist;
-        _playerResultEnergyResist = _playerBaseEnergyResist;
+        _playerResultElectronicResist = _playerBaseElectronicResist;
         _playerResultCritRate = Mathf.Clamp01(_playerBaseCritRate);
         // 会心ダメージ = 基礎倍率 + (ステージレベル x 0.2) 0.5乗
         _playerResultCritDamage = _playerBaseCritDamage * Mathf.Pow(_stageLevel * _stageLevelMultiplier, _playerStatusExponent);
@@ -292,7 +284,7 @@ public class HomeController : LoadingController
         _bossResultDef = Mathf.RoundToInt(_bossBaseDef * Mathf.Pow(_stageLevel * _stageLevelMultiplier, _bossStatusExponent));
 
         _bossResultPhysResist = _bossBasePhysResist;
-        _bossResultEnergyResist = _bossBaseEnergyResist;
+        _bossResultElectronicResist = _bossBaseElectronicResist;
         _bossResultCritRate = Mathf.Clamp01(_bossBaseCritRate);
         // 会心ダメージ = 基礎倍率 x (ステージレベル x 0.2) 0.6乗
         _bossResultCritDamage = _bossBaseCritDamage;
@@ -313,10 +305,9 @@ public class HomeController : LoadingController
             _statusTexts[4].text = $"スタミナ：{_playerResultStamina}";
 
             _statusTexts[5].text = $"物理耐性：{_playerResultPhysResist * 100:F1}";
-            _statusTexts[6].text = $"エネルギー耐性：{_playerResultEnergyResist * 100:F1}";
+            _statusTexts[6].text = $"エネルギー耐性：{_playerResultElectronicResist * 100:F1}";
             _statusTexts[7].text = $"会心率：{_playerResultCritRate * 100:F1}";
             _statusTexts[8].text = $"会心ダメージ：{_playerResultCritDamage * 100:F1}";
-            _statusTexts[9].text = $"削靭値：{_playerResultToughnessStrippingValue * 100:F1}";
         }
         else
         {
@@ -332,7 +323,7 @@ public class HomeController : LoadingController
             _statusTexts[2].text = $"防御力：{_bossResultDef}";
 
             _statusTexts[5].text = $"物理耐性：{_bossResultPhysResist * 100:F1}";
-            _statusTexts[6].text = $"エネルギー耐性：{_bossResultEnergyResist * 100:F1}";
+            _statusTexts[6].text = $"エネルギー耐性：{_bossResultElectronicResist * 100:F1}";
             _statusTexts[7].text = $"会心率：{_bossResultCritRate * 100:F1}";
             _statusTexts[8].text = $"会心ダメージ：{_bossResultCritDamage * 100:F1}";
         }
@@ -384,9 +375,8 @@ public class HomeController : LoadingController
         PlayerPrefs.SetInt("PlayerEnergy", _playerResultEnergy);
         PlayerPrefs.SetInt("PlayerStamina", _playerResultStamina);
 
-        PlayerPrefs.SetFloat("PlayerToughnessStrippingValue", _playerResultToughnessStrippingValue);
         PlayerPrefs.SetFloat("PlayerPhysResist", _playerResultPhysResist);
-        PlayerPrefs.SetFloat("PlayerEnergyResist", _playerResultEnergyResist);
+        PlayerPrefs.SetFloat("PlayerElectronicResist", _playerResultElectronicResist);
         PlayerPrefs.SetFloat("PlayerCritRate", _playerResultCritRate);
         PlayerPrefs.SetFloat("PlayerCritDamage", _playerResultCritDamage);
 
@@ -396,7 +386,7 @@ public class HomeController : LoadingController
         PlayerPrefs.SetInt("BossDef", _bossResultDef);
 
         PlayerPrefs.SetFloat("BossPhysResist", _bossResultPhysResist);
-        PlayerPrefs.SetFloat("BossEnergyResist", _bossResultEnergyResist);
+        PlayerPrefs.SetFloat("BossElectronicResist", _bossResultElectronicResist);
         PlayerPrefs.SetFloat("BossCritRate", _bossResultCritRate);
         PlayerPrefs.SetFloat("BossCritDamage", _bossResultCritDamage);
     }

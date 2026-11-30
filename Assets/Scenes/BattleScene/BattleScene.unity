@@ -4212,6 +4212,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TurretController
   _turretType: 0
   _hpSliderType: 3
+  _toughnessSliderType: 1
   _energySliderType: 4
   _gameController: {fileID: 641789581}
   _bossController: {fileID: 1996745962}
@@ -9179,6 +9180,10 @@ PrefabInstance:
       value: RightTurret_1_2
       objectReference: {fileID: 0}
     - target: {fileID: 8870592839556487193, guid: 6ab4a941639d4c241aaf47a18141b78e, type: 3}
+      propertyPath: m_IsActive
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8870592839556487193, guid: 6ab4a941639d4c241aaf47a18141b78e, type: 3}
       propertyPath: m_TagString
       value: Enemy
       objectReference: {fileID: 0}
@@ -9247,6 +9252,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TurretController
   _turretType: 1
   _hpSliderType: 5
+  _toughnessSliderType: 2
   _energySliderType: 6
   _gameController: {fileID: 641789581}
   _bossController: {fileID: 1996745962}

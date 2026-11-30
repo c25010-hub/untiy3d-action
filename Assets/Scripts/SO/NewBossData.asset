@@ -16,7 +16,7 @@ MonoBehaviour:
   _baseAtk: 220
   _baseDef: 42
   _basePhysResist: 0.2
-  _baseEnergyResist: 0.1
+  _baseElectronicResist: 0.1
   _baseCritRate: 0.5
   _baseCritDamage: 1.5
   _hpBaseMultiplier: 0.6

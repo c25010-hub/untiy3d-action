@@ -110,16 +110,13 @@ public class GameController : LoadingController
     {
         switch (_stageLevel)
         {
-            case 10:
-                Debug.Log($"ステージLv：{_stageLevel}");
+            case 10:;
                 ; break;
 
             case 50:
-                Debug.Log($"ステージLv：{_stageLevel}");
                 ; break;
 
             case 100:
-                Debug.Log($"ステージLv：{_stageLevel}");
                 ; break;
             default:
                 Debug.LogError("選択した難易度が適用しません");
@@ -272,21 +269,21 @@ public class GameController : LoadingController
     /// <summary>
     /// 残り靭性値をスライダーに反映する
     /// </summary>
-    public IEnumerator UpdateToughnessSlider(ToughnessSliderType sliderTyp, int currentValue, int beforeValue, int maxValue)
+    public IEnumerator UpdateToughnessSlider(ToughnessSliderType sliderTyp, float currentValue, float beforeValue, float maxValue)
     {
         if (_toughnessSliders == null) yield break;
         int index = (int)sliderTyp;
 
         if (index < 0 || index >= _toughnessSliders.Length) yield break;
-        Slider slider = _sliders[index];
+        Slider slider = _toughnessSliders[index];
 
         if (!slider || maxValue <= 0) yield break;
 
         float duration = 0.5f;
         float elapsedTime = 0f;
 
-        float start = Mathf.Clamp01((float)beforeValue / maxValue);
-        float target = Mathf.Clamp01((float)currentValue / maxValue);
+        float start = Mathf.Clamp01(beforeValue / maxValue);
+        float target = Mathf.Clamp01(currentValue / maxValue);
 
         while (elapsedTime < duration)
         {

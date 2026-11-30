@@ -24,33 +24,37 @@ public class TurretController : MonoBehaviour, IDamageable
     private int _maxAtk;
     private int _maxDef;
 
-    private float _maxPhysResist;  // 物理耐性
-    private float _maxEnergyResist;// エネルギー耐性
+    private float _maxPhysResist;      // 物理耐性
+    private float _maxElectronicResist;// 電子耐性
 
     private float _maxCritRate;  // 0.0～1.0で管理 (0.05 = 5%)
     private float _maxCritDamage;// 0.5 = 50%
 
-    // NOTE:あらかじめ格納しておく
+    // NOTE:クラス内で格納
     private int _maxEnergy = 100;
     private float _maxFireCooldown = 5f;
+    private float _maxToughnessValue;// 靭性値
 
     //=================================== ステータス (現在値) =====================================
     private int _currentHp;
     private int _currentAtk;
     private int _currentDef;
 
-    private float _currentPhysResist;  // 物理耐性
-    private float _currentEnergyResist;// エネルギー耐性
+    private float _currentPhysResist;      // 物理耐性
+    private float _currentElectronicResist;// 電子耐性
 
     private float _currentCritRate;  // 0.0～1.0で管理 (0.05 = 5%)
     private float _currentCritDamage;// 0.5 = 50%
 
+    // NOTE:クラス内で格納
     private int _currentEnergy;
     private float _currentFireCooldown;
+    private float _currentToughnessValue;// 靭性値
 
     //=================================== フィールド =====================================
     [SerializeField] private TurretType _turretType;
     [SerializeField] private SliderType _hpSliderType;
+    [SerializeField] private ToughnessSliderType _toughnessSliderType;
     [SerializeField] private SliderType _energySliderType;
 
     [SerializeField] private GameController _gameController;
@@ -72,14 +76,14 @@ public class TurretController : MonoBehaviour, IDamageable
 
     // SliderTypの容量に合わせる
     private Coroutine[] _coroutines = new Coroutine[System.Enum.GetValues(typeof(SliderType)).Length];
-    private Coroutine _reGenerateEnergy, _generateTurretAsync;
+    private Coroutine _reGenerateEnergy, _generateTurretAsync, _updateToughnessSlider, _attackRayAsync;
     private Camera _mainCamera;
 
     [SerializeField] private float _sliderUpperOffset, _sliderRightOffset, _textUpperOffset, _textRightOffset;
     private float _rotationSpeed  = 10;    // 回転速度
     private float _firstShotMultiplier = 1;// ダメージ倍率
     private float _laserSpeed = 17f;       // レーザーの速度
-
+    private float _damageReductionValue = 0.35f;// 靭性によるダメージ軽減量
     private float[] _traveledDistances = new float[4];
     private float _gunfireRange = 10f;
     private float _energyRegenerationDelay = 5f;
@@ -89,6 +93,7 @@ public class TurretController : MonoBehaviour, IDamageable
     private int _shotCost = 20;
     private int _energyReGenerateAmount = 5;
 
+    private bool _toughnessIsCharging = false;
     private bool _isDestroyed = false;
     private bool _readyToFire = false;
     private bool _startCooldown = true;
@@ -107,7 +112,7 @@ public class TurretController : MonoBehaviour, IDamageable
         _mainCamera = Camera.main;
 
         // ステージの状態を選択した難易度に合わせる
-        SetBattleScene();
+        ApplyDifficultySettings();
 
         _turretShield.gameObject.SetActive(false);
         _damageText.gameObject.SetActive(false);
@@ -134,6 +139,19 @@ public class TurretController : MonoBehaviour, IDamageable
         UpdateSliderPosition();
     }
 
+
+    private void OnDisable()
+    {
+        // オブジェクト無効家時、靭性ゲージの回復処理を止める
+        if (_updateToughnessSlider != null)
+        {
+            StopCoroutine(_updateToughnessSlider);
+            _updateToughnessSlider = null;
+        }
+
+        _toughnessIsCharging = false;
+    }
+
     //=================================== 初期処理 =====================================
     // ボスのステータスを適用
     private void SetStatus()
@@ -145,8 +163,8 @@ public class TurretController : MonoBehaviour, IDamageable
         int _baseAtk = _bossData.BaseAtk / 4;
         int _baseDef = _bossData.BaseDef / 8;
 
-        float _basePhysResist = _bossData.BasePhysResist / 2;    // 物理耐性
-        float _baseEnergyResist = _bossData.BaseEnergyResist / 2;// エネルギー耐性
+        float _basePhysResist = _bossData.BasePhysResist / 2;            // 物理耐性
+        float _baseElectronicResist = _bossData.BaseElectronicResist / 2;// 電子耐性
         float _baseCritRate = 0f;
         float _baseCritDamage = 0f;
 
@@ -158,7 +176,7 @@ public class TurretController : MonoBehaviour, IDamageable
         _maxAtk = Mathf.RoundToInt(_baseAtk * Mathf.Pow(_stageLevel * _stageLevelMultiplier, _bossStatusExponent));
         _maxDef = Mathf.RoundToInt(_baseDef * Mathf.Pow(_stageLevel * _stageLevelMultiplier, _bossStatusExponent));
         _maxPhysResist = _basePhysResist;
-        _maxEnergyResist = _baseEnergyResist;
+        _maxElectronicResist = _baseElectronicResist;
         _maxCritRate = _baseCritRate;
         // 会心ダメージ = 基礎倍率 + (ステージレベル x 0.2) 0.6乗
         _maxCritDamage = _baseCritDamage * Mathf.Pow(_stageLevel * _stageLevelMultiplier, _bossStatusExponent);
@@ -168,29 +186,31 @@ public class TurretController : MonoBehaviour, IDamageable
         _currentAtk = _maxAtk;
         _currentDef = _maxDef;
         _currentPhysResist = _maxPhysResist;
-        _currentEnergyResist = _maxEnergyResist;
+        _currentElectronicResist = _maxElectronicResist;
         _currentCritRate = _maxCritRate;
         _currentCritDamage = _maxCritDamage;
+
+        //靭性値
+        _maxToughnessValue = _maxHp * 0.8f;
+        _currentToughnessValue = _maxToughnessValue;
 
         // 警告レーザーのの位置を初期化
         InitializeWarningLasersPosition();
     }
 
     // ステージの状態を選択した難易度に合わせる
-    private void SetBattleScene()
+    private void ApplyDifficultySettings()
     {
         Material newMaterial = null;
 
         switch (_stageLevel)
         {
             case 10:
-                Debug.Log($"ステージLv：{_stageLevel}");
                 newMaterial = _turretSliderMaterial[0];
                 _turretSlider.gameObject.SetActive(false);
-                ; break;
+                break;
 
             default:
-                Debug.Log($"ステージLv：{_stageLevel}");
                 SetStatus();
                 newMaterial = _turretSliderMaterial[1];
                 break;
@@ -198,6 +218,9 @@ public class TurretController : MonoBehaviour, IDamageable
 
         // マテリアルを適用
         if (_turretStand.TryGetComponent<Renderer>(out var renderer)) renderer.material = newMaterial;
+
+        // 靭性値をUIに反映する
+        _updateToughnessSlider = StartCoroutine(_gameController.UpdateToughnessSlider(_toughnessSliderType, _currentToughnessValue, _currentToughnessValue, _maxToughnessValue));
     }
 
     //=================================== 動作制御 =====================================
@@ -305,7 +328,8 @@ public class TurretController : MonoBehaviour, IDamageable
         _coroutines[(int)_energySliderType] = StartCoroutine(_gameController.UpdateSlider(_energySliderType, _currentEnergy, beforeValue, _maxEnergy));
 
         // レーザー攻撃
-        StartCoroutine(AttackRayAsync());
+        if (_attackRayAsync != null) StopCoroutine(_attackRayAsync);
+        _attackRayAsync = StartCoroutine(AttackRayAsync());
 
         // エネルギー自動回復開始
         if (_currentEnergy <= 0)
@@ -375,7 +399,7 @@ public class TurretController : MonoBehaviour, IDamageable
                         if (hit.collider.transform.root.CompareTag("Player"))
                         {
                             IDamageable damageable = hit.collider.GetComponentInParent<IDamageable>();
-                            if (damageable != null) damageable.TakeDamage(CalculateDamage(_firstShotMultiplier), DamageType.EnergyDamage);
+                            if (damageable != null) damageable.TakeDamage(DamageType.ElectronicDamage, CalculateDamage(_firstShotMultiplier), 0f);
                         }
 
                         // 敵以外に当たったらレーザーを停止
@@ -448,35 +472,8 @@ public class TurretController : MonoBehaviour, IDamageable
         }
     }
 
-    //=================================== エネルギー回復処理 =====================================
-    // エネルギー自動回復処理
-    private IEnumerator ReGenerateEnergy(CallType type)
-    {
-        if (type == CallType.Normal) yield return new WaitForSeconds(_energyRegenerationDelay);
-
-        while (_currentEnergy < _maxEnergy)
-        {
-            int beforeValue = _currentEnergy;
-            _currentEnergy += _energyReGenerateAmount;
-            _currentEnergy = Mathf.Min(_currentEnergy, _maxEnergy);
-            Debug.Log($"現在のエネルギー量：{_currentEnergy}");
-
-            // UIに反映
-            if (_coroutines[(int)_energySliderType] != null) StopCoroutine(_coroutines[(int)_energySliderType]);
-            _coroutines[(int)_energySliderType] = StartCoroutine(_gameController.UpdateSlider(_energySliderType, _currentEnergy, beforeValue, _maxEnergy));
-
-            yield return new WaitForSeconds(0.05f);
-        }
-
-        if (_turretShield.gameObject.activeSelf) _turretShield.gameObject.SetActive(false);
-
-        _currentEnergy = _maxEnergy;
-        _readyToFire = true;
-        Debug.Log("エネルギー：充填完了");
-    }
-
     //=================================== UIの追従処理 =====================================
-    
+    // UIに自身を追従処理
     private void UpdateSliderPosition()
     {
         // スライダーの追従処理
@@ -500,23 +497,43 @@ public class TurretController : MonoBehaviour, IDamageable
     }
 
     // ダメージを受け取る：(受けたダメージ - 防御力) x (1 - 耐性%)
-    public void TakeDamage(int damage, DamageType damageType)
+    public void TakeDamage(DamageType damageType, int damage, float toughnessStrippingValue)
     {
+        if (!isActiveAndEnabled) return;
         if (_turretShield.gameObject.activeSelf) return;
         if (_currentHp <= 0) return;
-        Debug.Log("ダメージを受けました！");
 
         // ダメージタイプに応じた耐性を取得する
         float targetResist = 0f;
 
         if (damageType == DamageType.PhysDamage) targetResist = _currentPhysResist;
-        else if (damageType == DamageType.EnergyDamage) targetResist = _currentEnergyResist;
+        else if (damageType == DamageType.ElectronicDamage) targetResist = _currentElectronicResist;
 
         float baseDamage = Mathf.Max(damage - _currentDef, 1f);
         int finalDamage = Mathf.RoundToInt(baseDamage * (1f - targetResist));
         finalDamage = Mathf.Max(finalDamage, 1);
-        int beforeValue = _currentHp;
+        float reducedDamage = finalDamage;
 
+        if (_currentToughnessValue > 0)
+        {
+            // ダメージ軽減
+            reducedDamage = finalDamage * _damageReductionValue;
+
+            if (!_toughnessIsCharging)
+            {
+                float beforeToughnessValue = _currentToughnessValue;
+
+                // 靭性を削る
+                _currentToughnessValue = Mathf.Max(_currentToughnessValue - toughnessStrippingValue, 0);
+
+                // 靭性値をUIに反映する
+                if (_updateToughnessSlider != null) StopCoroutine(_updateToughnessSlider);
+                _updateToughnessSlider = StartCoroutine(_gameController.UpdateToughnessSlider(_toughnessSliderType, _currentToughnessValue, beforeToughnessValue, _maxToughnessValue));
+            }
+        }
+
+        finalDamage = Mathf.RoundToInt(reducedDamage);
+        int beforeValue = _currentHp;
         // HPの変動と死亡処理
         _currentHp -= finalDamage;
         _currentHp = Mathf.Max(_currentHp, 0);
@@ -532,7 +549,65 @@ public class TurretController : MonoBehaviour, IDamageable
 
             // タレットを破壊
             BreakTurret();
+            return;
         }
+
+        // 靭性回復
+        if (_currentToughnessValue <= 0 && !_toughnessIsCharging)
+        {
+            _toughnessIsCharging = true;
+            StartCoroutine(ChargeToughnessValue());
+        }
+    }
+
+    //=================================== 各ゲージの回復処理 =====================================
+    // 靭性回復処理
+    private IEnumerator ChargeToughnessValue()
+    {
+        yield return new WaitForSeconds(5f);
+
+        float chargeAmount = _maxToughnessValue / 200f;
+
+        while (_currentToughnessValue < _maxToughnessValue)
+        {
+
+            float beforeValue = _currentToughnessValue;
+            _currentToughnessValue = Mathf.Max(_currentToughnessValue + chargeAmount, _maxToughnessValue);
+
+            // 靭性値を UIに反映する
+            if (_updateToughnessSlider != null) StopCoroutine(_updateToughnessSlider);
+            _updateToughnessSlider = StartCoroutine(_gameController.UpdateToughnessSlider(_toughnessSliderType, _currentToughnessValue, beforeValue, _maxToughnessValue));
+
+            yield return new WaitForSeconds(0.01f);
+        }
+
+        _currentToughnessValue = _maxToughnessValue;
+        _toughnessIsCharging = false;
+        _updateToughnessSlider = null;
+    }
+
+    // エネルギー回復処理
+    private IEnumerator ReGenerateEnergy(CallType type)
+    {
+        if (type == CallType.Normal) yield return new WaitForSeconds(_energyRegenerationDelay);
+
+        while (_currentEnergy < _maxEnergy)
+        {
+            int beforeValue = _currentEnergy;
+            _currentEnergy += _energyReGenerateAmount;
+            _currentEnergy = Mathf.Min(_currentEnergy, _maxEnergy);
+
+            // UIに反映
+            if (_coroutines[(int)_energySliderType] != null) StopCoroutine(_coroutines[(int)_energySliderType]);
+            _coroutines[(int)_energySliderType] = StartCoroutine(_gameController.UpdateSlider(_energySliderType, _currentEnergy, beforeValue, _maxEnergy));
+
+            yield return new WaitForSeconds(0.05f);
+        }
+
+        if (_turretShield.gameObject.activeSelf) _turretShield.gameObject.SetActive(false);
+
+        _currentEnergy = _maxEnergy;
+        _readyToFire = true;
     }
 
     //=================================== 破壊・復活処理 =====================================
@@ -540,7 +615,7 @@ public class TurretController : MonoBehaviour, IDamageable
     private void BreakTurret()
     {
         _isDestroyed = true;
-        StopCoroutine(AttackRayAsync());
+        if (_attackRayAsync != null) StopCoroutine(_attackRayAsync);
         InitializeWarningLasersPosition();
         HideLaser();
 
@@ -579,7 +654,12 @@ public class TurretController : MonoBehaviour, IDamageable
         if (_coroutines[(int)_hpSliderType] != null) StopCoroutine(_coroutines[(int)_hpSliderType]);
         _coroutines[(int)_hpSliderType] = _gameController.StartCoroutine(_gameController.UpdateSlider(_hpSliderType, _currentHp, 1, _maxHp));
 
-        // エネルギー充填
+        // 靭性値をUIに反映する
+        _currentToughnessValue = _maxToughnessValue;
+        if (_updateToughnessSlider != null) StopCoroutine(_updateToughnessSlider);
+        _updateToughnessSlider = _gameController.StartCoroutine(_gameController.UpdateToughnessSlider(_toughnessSliderType, _currentToughnessValue, _currentToughnessValue, _maxToughnessValue));
+
+        // エネルギー量を 1 にする
         _currentEnergy = 1;
         if (_coroutines[(int)_energySliderType] != null) StopCoroutine(_coroutines[(int)_energySliderType]);
         _coroutines[(int)_energySliderType] = _gameController.StartCoroutine(_gameController.UpdateSlider(_energySliderType, _currentEnergy, 1, _maxEnergy));
@@ -628,7 +708,6 @@ public class TurretController : MonoBehaviour, IDamageable
 
         _turretHead.transform.localRotation = targetRot;
 
-        Debug.Log("タレット：設置完了！");
         _turretCollider.enabled = true;
 
         // エネルギー充填

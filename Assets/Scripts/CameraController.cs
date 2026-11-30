@@ -100,7 +100,7 @@ public class CameraController : MonoBehaviour
                 break;
 
             default:
-                Debug.Log("太陽するカメラが存在しません。");
+                Debug.Log("対応するカメラが存在しません。");
                 break;
         }
     }

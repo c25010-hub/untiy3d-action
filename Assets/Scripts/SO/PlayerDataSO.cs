@@ -12,12 +12,9 @@ public class PlayerDataSO : ScriptableObject
     [SerializeField] private int _baseEnergy;
     [SerializeField] private int _baseStamina;
 
-    [Header("削靭値")]
-    [SerializeField] private float _toughnessStrippingValue;
-
     [Header("耐性")]
-    [SerializeField] private float _basePhysResist;  // 物理耐性
-    [SerializeField] private float _baseEnergyResist;// エネルギー耐性
+    [SerializeField] private float _basePhysResist;      // 物理耐性
+    [SerializeField] private float _baseElectronicResist;// 電子耐性
 
     [Header("クリティカル")]
     [SerializeField] private float _baseCritRate;
@@ -45,12 +42,9 @@ public class PlayerDataSO : ScriptableObject
     public int BaseEnergy => _baseEnergy;
     public int BaseStamina => _baseStamina;
 
-    // 削靭値
-    public float ToughnessStrippingValue => _toughnessStrippingValue;
-
     // 耐性
-    public float BasePhysResist => _basePhysResist;    // 物理耐性
-    public float BaseEnergyResist => _baseEnergyResist;// エネルギー耐性
+    public float BasePhysResist => _basePhysResist;            // 物理耐性
+    public float BaseElectronicResist => _baseElectronicResist;// 電子耐性
 
     // クリティカル
     public float BaseCritRate => _baseCritRate;
