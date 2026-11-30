@@ -403,7 +403,7 @@ public class PlayerController : MonoBehaviour, IDamageable
         // 回避
         if (Input.GetKeyDown(KeyCode.LeftShift) ||
             Input.GetKeyDown(KeyCode.RightShift) ||
-            Input.GetMouseButton(1))
+            Input.GetMouseButtonDown(1))
         {
             if (_currentStamina > 0 && _avoidance == false)
             {
