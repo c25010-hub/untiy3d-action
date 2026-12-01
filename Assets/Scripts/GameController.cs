@@ -22,6 +22,13 @@ public enum ToughnessSliderType
     RightToughnessSlider = 2,
 }
 
+public enum DamageTextType
+{
+    BossDamageText = 0,
+    LeftDamageText = 1,
+    RightDamageText = 2,
+}
+
 public enum BattleResult
 {
     Win = 0,
@@ -38,6 +45,8 @@ public class GameController : LoadingController
     [SerializeField] private Transform _buffIconsParent;
     // NOTE: BuffTypeと同じ順番で格納しろ！
     [SerializeField] private GameObject[] _buffIcons = new GameObject[System.Enum.GetValues(typeof(BuffType)).Length];
+    // NOTE: DamageTextTypeと同じ順番で格納しろ！
+    [SerializeField] private GameObject[] _enemies = new GameObject[System.Enum.GetValues(typeof(DamageTextType)).Length];
     [SerializeField] private Transform _itemsParent;
     [SerializeField] private List<GameObject> _items = new List<GameObject>();// プレファブ化されたアイテム
     [SerializeField] private Transform[] _circleCenters = new Transform[3];   // アイテム生成可能範囲
@@ -51,11 +60,23 @@ public class GameController : LoadingController
     [SerializeField] private Image _staminaBackground;
     [SerializeField] private Image _staminaFillArea;
     [SerializeField] private TextMeshProUGUI[] _sliderValueTexts = new TextMeshProUGUI[System.Enum.GetValues(typeof(SliderType)).Length];
+    // NOTE: DamageTextTypeと同じ順番で格納しろ！
+    [SerializeField] private TextMeshProUGUI[] _damageText = new TextMeshProUGUI[System.Enum.GetValues(typeof(DamageTextType)).Length];
 
+    private Camera _mainCamera;
     private GameObject[] _iconInstance = new GameObject[System.Enum.GetValues(typeof(BuffType)).Length];
     private TextMeshProUGUI[] _buffIStackText = new TextMeshProUGUI[System.Enum.GetValues(typeof(BuffType)).Length];
+    private TextMeshProUGUI[] _damageAttributeText = new TextMeshProUGUI[System.Enum.GetValues(typeof(DamageTextType)).Length];
+    private CanvasGroup[] _damageCanvasGroup = new CanvasGroup[System.Enum.GetValues(typeof(DamageTextType)).Length];
+
     private int _stageLevel;
 
+    // NOTE: DamageTextTypeと同じ順番で格納しろ！
+    [SerializeField] private float[] _textUpperOffset = new float[System.Enum.GetValues(typeof(DamageTextType)).Length];
+    // NOTE: DamageTextTypeと同じ順番で格納しろ！
+    [SerializeField] private float[] _textRightOffset = new float[System.Enum.GetValues(typeof(DamageTextType)).Length];
+    // NOTE: DamageTextTypeと同じ順番で格納しろ！
+    private float[] _textStartUpperOffset = new float[System.Enum.GetValues(typeof(DamageTextType)).Length];
     private float _itemsRotateSpeed = 20f;
     private float _itemSpawnInterval = 10;
     private float _itemSpawnTimer;
@@ -63,9 +84,52 @@ public class GameController : LoadingController
 
     private bool _gameSet = false;
 
+    private string[] _damageAttributeNames =
+{
+        "物理",
+        "電子"
+    };
+
+    private VertexGradient[] vertexGradients =
+    {
+        // 物理
+         new VertexGradient(
+             new Color32(255, 255, 255, 255), // 左上
+             new Color32(255, 164, 0, 255),   // 右上
+             new Color32(255, 255, 255, 255), // 左下
+             new Color32(156, 118, 55, 255)   // 右下
+             ),
+
+         // 電子
+         new VertexGradient(
+             new Color32(255, 255, 255, 255), // 左上
+             new Color32(0, 133, 100, 255),   // 右上
+             new Color32(34, 100, 195, 255),  // 左下
+             new Color32(0, 244, 255, 255)    // 右下
+             ),
+
+         // クリティカル
+         new VertexGradient(
+             new Color32(255, 255, 255, 255), // 左上
+             new Color32(231, 0, 0, 255),     // 右上
+             new Color32(237, 0, 255, 255),   // 左下
+             new Color32(0, 244, 255, 255)    // 右下
+             )
+    };
+
     private void Awake()
     {
         _stageLevel = PlayerPrefs.GetInt("StageLevel", 10);
+        _mainCamera = Camera.main;
+
+        for (int i = 0; i < _damageText.Length; i++)
+        {
+            _textStartUpperOffset[i] = _textUpperOffset[i];
+            _damageAttributeText[i] = _damageText[i].transform.GetChild(0).GetComponent<TextMeshProUGUI>();
+            _damageCanvasGroup[i] = _damageText[i].GetComponent<CanvasGroup>();
+
+            _damageText[i].gameObject.SetActive(false);
+        }
     }
 
     void Start()
@@ -96,6 +160,9 @@ public class GameController : LoadingController
     {
         // アイテム生成
         GenerateItem();
+
+        // ダメージテキストに対象を追従させる
+        UpdateDamageTextPosition();
     }
 
     //=================================== 初期処理 =====================================
@@ -338,6 +405,83 @@ public class GameController : LoadingController
         Slider slider = _sliders[index];
 
         slider.value = 1 / maxValue;
+    }
+
+    //=================================== ダメージテキスト追従処理 =====================================
+    // ダメージテキストに対象を追従させる
+    private void UpdateDamageTextPosition()
+    {
+        for (int i = 0; i < _damageText.Length; i++)
+        {
+            Vector3 targetPosition = _enemies[i].transform.position + Vector3.up * _textUpperOffset[i] + _mainCamera.transform.transform.right * _textRightOffset[i];
+            Vector3 screenPosition = _mainCamera.WorldToScreenPoint(targetPosition);
+            _damageText[i].rectTransform.position = screenPosition;
+        }
+    }
+
+    //=================================== ダメージ量の視覚化 =====================================
+    // ダメージをテクストに表示
+    public IEnumerator DisplayDamageText(DamageTextType textType, DamageType damageType, int damageAmount)
+    {
+        int index = (int)textType;
+
+        float targetOffset = _textStartUpperOffset[index];
+        float startOffset = _textStartUpperOffset[index] / 1.4f;
+        float elapsedTime = 0f;
+        float duration = 0.12f;
+
+        switch (damageType)
+        {
+            case DamageType.PhysDamage:
+            case DamageType.ElectronicDamage:
+                // 文字サイズ
+                _damageText[index].fontSize = 30f;
+                _damageAttributeText[index].fontSize = 20f;
+
+                break;
+
+            default:
+                Debug.Log("対応する属性が存在しません");
+                break;
+        }
+
+        _damageText[index].colorGradient = vertexGradients[(int)damageType];
+        _damageAttributeText[index].colorGradient = vertexGradients[(int)damageType];
+        _textUpperOffset[index] = startOffset;
+        _damageText[index].text = "" + damageAmount;
+        _damageAttributeText[index].text = "" + _damageAttributeNames[(int)damageType];
+        _damageText[index].gameObject.SetActive(true);
+        _damageCanvasGroup[index].alpha = 1;
+
+        while (elapsedTime < duration)
+        {
+            elapsedTime += Time.deltaTime;
+
+            float t = elapsedTime / duration;
+
+            // 徐々に加算量を小さくする
+            _textUpperOffset[index] = Mathf.Lerp(startOffset, targetOffset, t);
+
+            yield return null;
+        }
+
+        _textUpperOffset[index] = targetOffset;
+
+        yield return new WaitForSeconds(0.5f);
+
+        elapsedTime = 0f;
+
+        while (elapsedTime < duration)
+        {
+            elapsedTime += Time.deltaTime;
+            float t = elapsedTime / duration;
+
+            _damageCanvasGroup[index].alpha = Mathf.Lerp(1f, 0f, t);
+            yield return null;
+        }
+
+        _damageCanvasGroup[index].alpha = 0;
+        _damageText[index].gameObject.SetActive(false);
     }
 
     //=================================== アイテム生成処理 =====================================

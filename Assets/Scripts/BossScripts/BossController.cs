@@ -281,7 +281,12 @@ public class BossController : MonoBehaviour, IDamageable
             }
         }
 
+        // 最終ダメージ量
         finalDamage = Mathf.RoundToInt(reducedDamage);
+
+        // テキストに表示
+
+
         int beforeValue = _currentHp;
         // HPの変動と死亡処理
         _currentHp -= finalDamage;
@@ -311,13 +316,13 @@ public class BossController : MonoBehaviour, IDamageable
     {
         yield return new WaitForSeconds(5f);
 
-        float chargeAmount = _maxToughnessValue / 200f;
+        float chargeAmount = _maxToughnessValue / 100f;
 
         while (_currentToughnessValue < _maxToughnessValue)
         {
             
             float beforeValue = _currentToughnessValue;
-            _currentToughnessValue = Mathf.Max(_currentToughnessValue + chargeAmount, _maxToughnessValue);
+            _currentToughnessValue = Mathf.Min(_currentToughnessValue + chargeAmount, _maxToughnessValue);
 
             // 靭性値を UIに反映する
             if (_updateToughnessSlider != null) StopCoroutine(_updateToughnessSlider);

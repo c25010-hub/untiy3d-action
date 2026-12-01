@@ -56,6 +56,7 @@ public class TurretController : MonoBehaviour, IDamageable
     [SerializeField] private SliderType _hpSliderType;
     [SerializeField] private ToughnessSliderType _toughnessSliderType;
     [SerializeField] private SliderType _energySliderType;
+    [SerializeField] private DamageTextType _damageTextType;
 
     [SerializeField] private GameController _gameController;
     [SerializeField] private BossController _bossController;
@@ -66,7 +67,7 @@ public class TurretController : MonoBehaviour, IDamageable
     [SerializeField] private GameObject _turretMount; // 頭部の取付部位
     [SerializeField] private GameObject[] _muzzles = new GameObject[4];
     [SerializeField] private Image _turretSlider;
-    [SerializeField]private TextMeshProUGUI _damageText;
+    [SerializeField]private TextMeshProUGUI _damageText;// ダメージテキスト
     [SerializeField] private Material[] _turretSliderMaterial = new Material[2];
     [SerializeField] private Collider _turretCollider;
 
@@ -76,10 +77,14 @@ public class TurretController : MonoBehaviour, IDamageable
 
     // SliderTypの容量に合わせる
     private Coroutine[] _coroutines = new Coroutine[System.Enum.GetValues(typeof(SliderType)).Length];
-    private Coroutine _reGenerateEnergy, _generateTurretAsync, _updateToughnessSlider, _attackRayAsync;
+    private Coroutine _reGenerateEnergy, _generateTurretAsync, _updateToughnessSlider, _attackRayAsync, _displayDamageText;
     private Camera _mainCamera;
+    private Transform _playerTransform;
+    private CanvasGroup _damageCanvasGroup;
+    private TextMeshProUGUI _damageAttributeText;
 
     [SerializeField] private float _sliderUpperOffset, _sliderRightOffset, _textUpperOffset, _textRightOffset;
+    private float _textStartUpperOffset;
     private float _rotationSpeed  = 10;    // 回転速度
     private float _firstShotMultiplier = 1;// ダメージ倍率
     private float _laserSpeed = 17f;       // レーザーの速度
@@ -97,19 +102,27 @@ public class TurretController : MonoBehaviour, IDamageable
     private bool _isDestroyed = false;
     private bool _readyToFire = false;
     private bool _startCooldown = true;
-    bool[] isActive = new bool[4];
-
-    private Transform _playerTransform;
+    private bool[] _isActive = new bool[4];
     
     private Vector3[] _shootingPoints = new Vector3[4];  // レイの初期位置
     private Vector3[] _directions = new Vector3[4];      // レイの方角
     private Vector3[] _currentPositions = new Vector3[4];// レイの次の開始地点
-    private Vector3[] muzzleDirection = new Vector3[4];
+    private Vector3[] _muzzleDirection = new Vector3[4];
+
+    private string[] _damageAttributeNames =
+    {
+        "物理",
+        "電子"
+    };
 
     private void Awake()
     {
         _stageLevel = PlayerPrefs.GetInt("StageLevel", 10);
         _mainCamera = Camera.main;
+
+        _textStartUpperOffset = _textUpperOffset;
+        _damageCanvasGroup = _damageText.GetComponent<CanvasGroup>();
+        _damageAttributeText = _damageText.transform.GetChild(0).GetComponent<TextMeshProUGUI>();
 
         // ステージの状態を選択した難易度に合わせる
         ApplyDifficultySettings();
@@ -239,7 +252,7 @@ public class TurretController : MonoBehaviour, IDamageable
 
             for (int i = 0; i < _muzzles.Length; i++)
             {
-                muzzleDirection[i] = _playerTransform.position - _muzzles[i].transform.position;
+                _muzzleDirection[i] = _playerTransform.position - _muzzles[i].transform.position;
             }
 
             // 上下の回転処理
@@ -265,11 +278,11 @@ public class TurretController : MonoBehaviour, IDamageable
             }
 
             // タレットの銃口を動かす
-            if (muzzleDirection.Any(x => x != Vector3.zero))
+            if (_muzzleDirection.Any(x => x != Vector3.zero))
             {
                 for(int i = 0; i < _muzzles.Length; i++)
                 {
-                    Quaternion targetMuzzlesRot = Quaternion.LookRotation(muzzleDirection[i]);
+                    Quaternion targetMuzzlesRot = Quaternion.LookRotation(_muzzleDirection[i]);
                     _muzzles[i].transform.rotation = Quaternion.Slerp(_muzzles[i].transform.rotation, targetMuzzlesRot, _rotationSpeed * Time.deltaTime);
                 }
             }
@@ -348,7 +361,7 @@ public class TurretController : MonoBehaviour, IDamageable
     {
         yield return new WaitForSeconds(0.2f);
 
-        for (int i = 0; i < isActive.Length; i++) isActive[i] = true;
+        for (int i = 0; i < _isActive.Length; i++) _isActive[i] = true;
 
         for (int i = 0; i < _muzzles.Length; i++)
         {
@@ -373,7 +386,7 @@ public class TurretController : MonoBehaviour, IDamageable
 
         while (true)
         {
-            if (_traveledDistances.Any(x => x >= _gunfireRange) || isActive.All(j => j == false)) break;
+            if (_traveledDistances.Any(x => x >= _gunfireRange) || _isActive.All(j => j == false)) break;
 
             for (int i = 0; i < _muzzles.Length; i++)
             {
@@ -388,7 +401,7 @@ public class TurretController : MonoBehaviour, IDamageable
                 // 衝突したオブジェクトを距離順に並び替える
                 System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
 
-                if (isActive[i])
+                if (_isActive[i])
                 {
                     foreach (RaycastHit hit in hits)
                     {
@@ -403,7 +416,7 @@ public class TurretController : MonoBehaviour, IDamageable
                         }
 
                         // 敵以外に当たったらレーザーを停止
-                        isActive[i] = false;
+                        _isActive[i] = false;
                         _laserGlowLines[i].enabled = false;
                         _laserCoreLines[i].enabled = false;
 
@@ -416,7 +429,7 @@ public class TurretController : MonoBehaviour, IDamageable
                 _traveledDistances[i] += moveDistance;
 
                 // グラフィックに反映する
-                if (isActive[i]) UpdateLaserPosition(i, _shootingPoints[i], _currentPositions[i], _directions[i], _traveledDistances[i]);
+                if (_isActive[i]) UpdateLaserPosition(i, _shootingPoints[i], _currentPositions[i], _directions[i], _traveledDistances[i]);
             }
 
             yield return null;
@@ -473,7 +486,7 @@ public class TurretController : MonoBehaviour, IDamageable
     }
 
     //=================================== UIの追従処理 =====================================
-    // UIに自身を追従処理
+    // UIに自身を追従させる
     private void UpdateSliderPosition()
     {
         // スライダーの追従処理
@@ -481,10 +494,10 @@ public class TurretController : MonoBehaviour, IDamageable
         Vector3 screenPosition = _mainCamera.WorldToScreenPoint(targetPosition);
         _turretSlider.rectTransform.position = screenPosition;
 
-        // ダメージテキストの追従処理
-        targetPosition = this.transform.position + Vector3.up * _textUpperOffset + _mainCamera.transform.transform.right * _textRightOffset;
-        screenPosition = _mainCamera.WorldToScreenPoint(targetPosition);
-        _damageText.rectTransform.position = screenPosition;
+        //// ダメージテキストの追従処理
+        //targetPosition = this.transform.position + Vector3.up * _textUpperOffset + _mainCamera.transform.transform.right * _textRightOffset;
+        //screenPosition = _mainCamera.WorldToScreenPoint(targetPosition);
+        //_damageText.rectTransform.position = screenPosition;
     }
 
     //=================================== ダメージ計算処理・取得処理 =====================================
@@ -497,7 +510,7 @@ public class TurretController : MonoBehaviour, IDamageable
     }
 
     // ダメージを受け取る：(受けたダメージ - 防御力) x (1 - 耐性%)
-    public void TakeDamage(DamageType damageType, int damage, float toughnessStrippingValue)
+    public void TakeDamage(DamageType damageType, int damageAmount, float toughnessStrippingValue)
     {
         if (!isActiveAndEnabled) return;
         if (_turretShield.gameObject.activeSelf) return;
@@ -509,7 +522,7 @@ public class TurretController : MonoBehaviour, IDamageable
         if (damageType == DamageType.PhysDamage) targetResist = _currentPhysResist;
         else if (damageType == DamageType.ElectronicDamage) targetResist = _currentElectronicResist;
 
-        float baseDamage = Mathf.Max(damage - _currentDef, 1f);
+        float baseDamage = Mathf.Max(damageAmount - _currentDef, 1f);
         int finalDamage = Mathf.RoundToInt(baseDamage * (1f - targetResist));
         finalDamage = Mathf.Max(finalDamage, 1);
         float reducedDamage = finalDamage;
@@ -532,7 +545,13 @@ public class TurretController : MonoBehaviour, IDamageable
             }
         }
 
+        // 最終ダメージ量
         finalDamage = Mathf.RoundToInt(reducedDamage);
+
+        // ダメージ量を表示
+        if (_displayDamageText != null) _gameController.StopCoroutine( _displayDamageText);
+        _displayDamageText = _gameController.StartCoroutine(_gameController.DisplayDamageText(_damageTextType, damageType, finalDamage));
+
         int beforeValue = _currentHp;
         // HPの変動と死亡処理
         _currentHp -= finalDamage;
@@ -560,6 +579,86 @@ public class TurretController : MonoBehaviour, IDamageable
         }
     }
 
+    ////=================================== ダメージ量の視覚化 =====================================
+    //// ダメージをテクストに表示
+    //private IEnumerator DisplayDamageText(DamageType damageType, int damageAmount)
+    //{
+    //    float targetOffset = _textStartUpperOffset;
+    //    float startOffset = _textStartUpperOffset / 1.4f;
+    //    float elapsedTime = 0f;
+    //    float duration = 0.12f;
+
+    //    switch (damageType)
+    //    {
+    //        case DamageType.PhysDamage:
+    //            // 文字サイズ
+    //            _damageAttributeText.fontSize = 30f;
+
+    //            // 色合い
+    //            _damageAttributeText.colorGradient = new VertexGradient(
+    //                new Color32(255, 100, 100, 255), // 左上
+    //                new Color32(255, 100, 100, 255), // 右上
+    //                new Color32(150, 0, 0, 255),     // 左下
+    //                new Color32(150, 0, 0, 255)      // 右下
+    //            );
+    //            break;
+
+    //        case DamageType.ElectronicDamage:
+    //            // 文字サイズ
+    //            _damageAttributeText.fontSize = 30f;
+
+    //            // 色合い
+    //            _damageAttributeText.colorGradient = new VertexGradient(
+    //                new Color32(255, 100, 100, 255), // 左上
+    //                new Color32(255, 100, 100, 255), // 右上
+    //                new Color32(150, 0, 0, 255),     // 左下
+    //                new Color32(150, 0, 0, 255)      // 右下
+    //            );
+    //            break;
+
+    //        default:
+    //            Debug.Log("対応する属性が存在しません");
+    //            break;
+    //    }
+
+    //    _textUpperOffset = startOffset;
+    //    _damageText.text = "" + damageAmount;
+    //    _damageAttributeText.text = "" + _damageAttributeNames[(int)damageType];
+    //    _damageText.gameObject.SetActive(true);
+    //    _damageCanvasGroup.alpha = 1;
+
+    //    while (elapsedTime < duration)
+    //    {
+    //        elapsedTime += Time.deltaTime;
+
+    //        float t = elapsedTime / duration;
+
+    //        // 徐々に加算量を小さくする
+    //        _textUpperOffset = Mathf.Lerp(startOffset, targetOffset, t);
+
+    //        yield return null;
+    //    }
+
+    //    _textUpperOffset = targetOffset;
+
+    //    yield return new WaitForSeconds(0.5f);
+
+    //    elapsedTime = 0f;
+
+    //    while (elapsedTime < duration)
+    //    {
+    //        elapsedTime += Time.deltaTime;
+    //        float t = elapsedTime / duration;
+
+    //        _damageCanvasGroup.alpha = Mathf.Lerp(1f, 0f, t);
+    //        yield return null;
+    //    }
+
+    //    _damageCanvasGroup.alpha = 0;
+    //    _damageText.gameObject.SetActive(false);
+    //    _displayDamageText = null;
+    //}
+
     //=================================== 各ゲージの回復処理 =====================================
     // 靭性回復処理
     private IEnumerator ChargeToughnessValue()
@@ -572,7 +671,7 @@ public class TurretController : MonoBehaviour, IDamageable
         {
 
             float beforeValue = _currentToughnessValue;
-            _currentToughnessValue = Mathf.Max(_currentToughnessValue + chargeAmount, _maxToughnessValue);
+            _currentToughnessValue = Mathf.Min(_currentToughnessValue + chargeAmount, _maxToughnessValue);
 
             // 靭性値を UIに反映する
             if (_updateToughnessSlider != null) StopCoroutine(_updateToughnessSlider);

@@ -74,7 +74,7 @@ public class PlayerController : MonoBehaviour, IDamageable
     private float _comboTimer;
 
     
-    private float _playerRushSpeed = 3.5f;
+    private float _playerRushSpeed = 3.2f;
     private float _playerRotateSpeed = 10.0f;
     private float _playerSpeed = 1.5f;
 
@@ -452,7 +452,7 @@ public class PlayerController : MonoBehaviour, IDamageable
                 else
                 {
                     direction = transform.forward * -1;
-                    rushSpeed = _playerRushSpeed / 1.4f;
+                    rushSpeed = _playerRushSpeed / 1.5f;
                 }
 
                 // 自身の前方方向へ突進
