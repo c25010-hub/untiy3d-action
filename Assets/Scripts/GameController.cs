@@ -57,8 +57,8 @@ public class GameController : LoadingController
     [SerializeField] private Slider[] _toughnessSliders = new Slider[System.Enum.GetValues(typeof(ToughnessSliderType)).Length];
     [SerializeField] private Slider[] _trailSliders = new Slider[System.Enum.GetValues(typeof(SliderType)).Length];
     //[SerializeField] private Image[] _glowImages = new Image[System.Enum.GetValues(typeof(SliderType)).Length];
-    [SerializeField] private Image _staminaBackground;
-    [SerializeField] private Image _staminaFillArea;
+    [SerializeField] private Image _damageVignetteImg;
+    [SerializeField] private Image _staminaBackground, _staminaFillArea;
     [SerializeField] private TextMeshProUGUI[] _sliderValueTexts = new TextMeshProUGUI[System.Enum.GetValues(typeof(SliderType)).Length];
     // NOTE: DamageTextTypeと同じ順番で格納しろ！
     [SerializeField] private TextMeshProUGUI[] _damageText = new TextMeshProUGUI[System.Enum.GetValues(typeof(DamageTextType)).Length];
@@ -70,7 +70,7 @@ public class GameController : LoadingController
     private CanvasGroup[] _damageCanvasGroup = new CanvasGroup[System.Enum.GetValues(typeof(DamageTextType)).Length];
 
     private int _stageLevel;
-
+    
     // NOTE: DamageTextTypeと同じ順番で格納しろ！
     [SerializeField] private float[] _textUpperOffset = new float[System.Enum.GetValues(typeof(DamageTextType)).Length];
     // NOTE: DamageTextTypeと同じ順番で格納しろ！
@@ -87,7 +87,8 @@ public class GameController : LoadingController
     private string[] _damageAttributeNames =
 {
         "物理",
-        "電子"
+        "電子",
+        "クリティカル"
     };
 
     private VertexGradient[] vertexGradients =
@@ -419,9 +420,11 @@ public class GameController : LoadingController
         }
     }
 
-    //=================================== ダメージ量の視覚化 =====================================
-    // ダメージをテクストに表示
-    public IEnumerator DisplayDamageText(DamageTextType textType, DamageType damageType, int damageAmount)
+    //=================================== ダメージの視覚化 =====================================
+    /// <summary>
+    /// ダメージをテクストに表示
+    /// </summary>
+    public IEnumerator DisplayDamageText(DamageTextType textType, DamageType attributeType, int damageAmount, bool isCritical)
     {
         int index = (int)textType;
 
@@ -430,26 +433,52 @@ public class GameController : LoadingController
         float elapsedTime = 0f;
         float duration = 0.12f;
 
-        switch (damageType)
+        if (isCritical)
         {
-            case DamageType.PhysDamage:
-            case DamageType.ElectronicDamage:
+            if (textType == DamageTextType.BossDamageText)
+            {
+                // 文字サイズ
+                _damageText[index].fontSize = 50f;
+                _damageAttributeText[index].fontSize = 40f;
+            }
+            else
+            {
+                // 文字サイズ
+                _damageText[index].fontSize = 40f;
+                _damageAttributeText[index].fontSize = 30f;
+            }
+        }
+        else
+        {
+            if (textType == DamageTextType.BossDamageText)
+            {
+                // 文字サイズ
+                _damageText[index].fontSize = 40f;
+                _damageAttributeText[index].fontSize = 30f;
+            }
+            else
+            {
                 // 文字サイズ
                 _damageText[index].fontSize = 30f;
                 _damageAttributeText[index].fontSize = 20f;
-
-                break;
-
-            default:
-                Debug.Log("対応する属性が存在しません");
-                break;
+            }
         }
 
-        _damageText[index].colorGradient = vertexGradients[(int)damageType];
-        _damageAttributeText[index].colorGradient = vertexGradients[(int)damageType];
+        // クリティカルは色を統一する
+        if (isCritical) attributeType = DamageType.CriticalDamage;
+
+        // 色合い
+        _damageText[index].colorGradient = vertexGradients[(int)attributeType];
+        _damageAttributeText[index].colorGradient = vertexGradients[(int)attributeType];
+
+        // テキストを下げる
         _textUpperOffset[index] = startOffset;
+
+        // ダメージ量と属性を出力
         _damageText[index].text = "" + damageAmount;
-        _damageAttributeText[index].text = "" + _damageAttributeNames[(int)damageType];
+        _damageAttributeText[index].text = "" + _damageAttributeNames[(int)attributeType];
+
+        // テキストを表示
         _damageText[index].gameObject.SetActive(true);
         _damageCanvasGroup[index].alpha = 1;
 
@@ -482,6 +511,54 @@ public class GameController : LoadingController
 
         _damageCanvasGroup[index].alpha = 0;
         _damageText[index].gameObject.SetActive(false);
+    }
+
+    /// <summary>
+    /// 被ダメージ時のビネット処理
+    /// </summary>
+    public IEnumerator DisplayDamageVignette()
+    {
+        float currentDamageVignetteAlpha = _damageVignetteImg.color.a;
+        float startAlpha = currentDamageVignetteAlpha;
+        float elapsedTime = 0f;
+        float duration = 0.5f;
+
+        Color vignetteColor = _damageVignetteImg.color;
+
+        // フェードイン
+        while (elapsedTime < duration)
+        {
+            elapsedTime += Time.deltaTime;
+            float t = elapsedTime / duration;
+
+            currentDamageVignetteAlpha = Mathf.Lerp(startAlpha, 1f, t);
+
+            vignetteColor.a = currentDamageVignetteAlpha;
+            _damageVignetteImg.color = vignetteColor;
+
+            yield return null;
+        }
+
+        currentDamageVignetteAlpha = 1f;
+        elapsedTime = 0f;
+
+        // フェードアウト
+        while (elapsedTime < duration)
+        {
+            elapsedTime += Time.deltaTime;
+            float t = elapsedTime / duration;
+
+            currentDamageVignetteAlpha = Mathf.Lerp(1f, 0f, t);
+
+            vignetteColor.a = currentDamageVignetteAlpha;
+            _damageVignetteImg.color = vignetteColor;
+
+            yield return null;
+        }
+
+        currentDamageVignetteAlpha = 0f;
+        vignetteColor.a = currentDamageVignetteAlpha;
+        _damageVignetteImg.color = vignetteColor;
     }
 
     //=================================== アイテム生成処理 =====================================

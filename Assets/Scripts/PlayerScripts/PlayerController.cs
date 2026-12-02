@@ -52,7 +52,7 @@ public class PlayerController : MonoBehaviour, IDamageable
 
     // SliderTypの容量に合わせる
     private Coroutine[] _coroutines = new Coroutine[System.Enum.GetValues(typeof(SliderType)).Length];
-    private Coroutine _rapidFireOn, _updatePlayerStamina, _regenerateStamina;
+    private Coroutine _rapidFireOn, _updatePlayerStamina, _regenerateStamina, _displayDamageVignette;
     private Camera _mainCamera;// 発砲時のRayの基準点になる
     private Rigidbody _playerRb;
     private Animator _playerAnimator;
@@ -162,7 +162,7 @@ public class PlayerController : MonoBehaviour, IDamageable
         _maxElectronicResist = _electronicResist;
         _maxCritRate = _critRate;
         _maxCritDamage = _critDamage;
-
+        
         // 現在値
         _currentHp = _maxHp;
         _currentAtk = _maxAtk;
@@ -275,7 +275,9 @@ public class PlayerController : MonoBehaviour, IDamageable
                 {
                     float multiplier = _playerData.FirstShotMultiplier;
 
-                    damageable.TakeDamage(DamageType.ElectronicDamage, CalculateDamage(multiplier), _toughnessStrippingValue);
+                    (bool isCritical, int damage) = CalculateDamage(multiplier);
+
+                    damageable.TakeDamage(DamageType.ElectronicDamage, damage, _toughnessStrippingValue, isCritical);
                 }
             }
         }
@@ -714,15 +716,15 @@ public class PlayerController : MonoBehaviour, IDamageable
 
     //=================================== ダメージ計算処理・取得処理 =====================================
     // ダメージ計算算式：基礎攻撃力 x (1 + 攻撃力バフ) x ダメージ倍率 x(1 + 会心ダメージ)
-    public int CalculateDamage(float damageMultiplier)
+    public (bool, int) CalculateDamage(float damageMultiplier)
     {
         bool isCritical = UnityEngine.Random.value <= _currentCritRate;
         float finalDamage = _currentAtk * (1 + Buffs[(int)BuffType.AttackUp]) * damageMultiplier * (isCritical ? (1 + _currentCritDamage) * (1 + Buffs[(int)BuffType.CritDamageUp]) : 1.0f);
-        return(int)finalDamage;
+        return (isCritical, (int)finalDamage);
     }
 
     // ダメージを受け取る：(受けたダメージ - 防御力 x (1 + 防御力バフ)) x (1 - 耐性%)
-    public void TakeDamage(DamageType damageType, int damage, float toughnessStrippingValue)
+    public void TakeDamage(DamageType damageType, int damage, float toughnessStrippingValue, bool isCritical)
     {
         if (!isActiveAndEnabled) return;
         if (_defeated) return;
@@ -734,6 +736,10 @@ public class PlayerController : MonoBehaviour, IDamageable
         }
         else
         {
+            // ビネット処理
+            if (_displayDamageVignette != null) StopCoroutine(_displayDamageVignette);
+            _displayDamageVignette = StartCoroutine(_gameController.DisplayDamageVignette());
+
             // ダメージタイプに応じた耐性を取得する
             float targetResist = 0f;
 

@@ -86,7 +86,7 @@ public class TurretController : MonoBehaviour, IDamageable
     [SerializeField] private float _sliderUpperOffset, _sliderRightOffset, _textUpperOffset, _textRightOffset;
     private float _textStartUpperOffset;
     private float _rotationSpeed  = 10;    // 回転速度
-    private float _firstShotMultiplier = 1;// ダメージ倍率
+    private float _laserShotMultiplier = 1;// ダメージ倍率
     private float _laserSpeed = 17f;       // レーザーの速度
     private float _damageReductionValue = 0.35f;// 靭性によるダメージ軽減量
     private float[] _traveledDistances = new float[4];
@@ -412,7 +412,9 @@ public class TurretController : MonoBehaviour, IDamageable
                         if (hit.collider.transform.root.CompareTag("Player"))
                         {
                             IDamageable damageable = hit.collider.GetComponentInParent<IDamageable>();
-                            if (damageable != null) damageable.TakeDamage(DamageType.ElectronicDamage, CalculateDamage(_firstShotMultiplier), 0f);
+                            (bool isCritical, int resultDamage) = CalculateDamage(_laserShotMultiplier);
+
+                            if (damageable != null) damageable.TakeDamage(DamageType.ElectronicDamage, resultDamage, 0f, isCritical);
                         }
 
                         // 敵以外に当たったらレーザーを停止
@@ -502,15 +504,15 @@ public class TurretController : MonoBehaviour, IDamageable
 
     //=================================== ダメージ計算処理・取得処理 =====================================
     // ダメージ計算式：ボス攻撃力 / 2 x ダメージ倍率 x (1 + 会心ダメージ)
-    private int CalculateDamage(float damageMultiplier)
+    private (bool, int) CalculateDamage(float damageMultiplier)
     {
         bool isCritical = Random.value <= _currentCritRate;
         float finalDamage = _currentAtk * damageMultiplier * (isCritical ? (1 + _currentCritDamage) : 1.0f);
-        return (int)finalDamage;
+        return (isCritical, (int)finalDamage);
     }
 
     // ダメージを受け取る：(受けたダメージ - 防御力) x (1 - 耐性%)
-    public void TakeDamage(DamageType damageType, int damageAmount, float toughnessStrippingValue)
+    public void TakeDamage(DamageType damageType, int damageAmount, float toughnessStrippingValue, bool isCritical)
     {
         if (!isActiveAndEnabled) return;
         if (_turretShield.gameObject.activeSelf) return;
@@ -548,9 +550,9 @@ public class TurretController : MonoBehaviour, IDamageable
         // 最終ダメージ量
         finalDamage = Mathf.RoundToInt(reducedDamage);
 
-        // ダメージ量を表示
+        // ダメージ量をテキストに視覚化
         if (_displayDamageText != null) _gameController.StopCoroutine( _displayDamageText);
-        _displayDamageText = _gameController.StartCoroutine(_gameController.DisplayDamageText(_damageTextType, damageType, finalDamage));
+        _displayDamageText = _gameController.StartCoroutine(_gameController.DisplayDamageText(_damageTextType, damageType, finalDamage, isCritical));
 
         int beforeValue = _currentHp;
         // HPの変動と死亡処理

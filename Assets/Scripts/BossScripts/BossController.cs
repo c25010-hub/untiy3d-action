@@ -33,6 +33,8 @@ public class BossController : MonoBehaviour, IDamageable
     private float _currentToughnessValue;// 靭性値
 
     //=================================== フィールド =====================================
+    [SerializeField] private DamageTextType _damageTextType;
+
     [SerializeField] private GameController _gameController;
     [SerializeField] private BossDataSO _bossData;
     [SerializeField] private BossHitBox[] _hitBoxes = new BossHitBox[3];
@@ -40,7 +42,7 @@ public class BossController : MonoBehaviour, IDamageable
     [SerializeField] private Transform _playerTransform;
     public Transform PlayerTransform => _playerTransform;
 
-    private Coroutine _selectAttackPattern, _updateToughnessSlider;
+    private Coroutine _selectAttackPattern, _updateToughnessSlider, _displayDamageText;
 
     private string[] _bossAttackPatterns = new string[6]
     {
@@ -238,16 +240,15 @@ public class BossController : MonoBehaviour, IDamageable
 
     //=================================== ダメージ計算処理・取得処理 =====================================
     // ダメージ計算式：基礎攻撃力 x ダメージ倍率 x (1 + 会心ダメージ)
-    public int CalculateDamage(float damageMultiplier)
+    public (bool, int) CalculateDamage(float damageMultiplier)
     {
         bool isCritical = Random.value <= _currentCritRate;
         float finalDamage = _currentAtk * damageMultiplier * (isCritical ? (1 + _currentCritDamage) : 1.0f);
-
-        return (int)finalDamage;
+        return (isCritical, (int)finalDamage);
     }
 
     // ダメージを受け取る：(受けたダメージ - 防御力) x (1 - 耐性%)
-    public void TakeDamage(DamageType damageType, int damage, float toughnessStrippingValue)
+    public void TakeDamage(DamageType damageType, int damage, float toughnessStrippingValue, bool isCritical)
     {
         if (!isActiveAndEnabled) return;
         if (_currentHp <= 0) return;
@@ -284,8 +285,9 @@ public class BossController : MonoBehaviour, IDamageable
         // 最終ダメージ量
         finalDamage = Mathf.RoundToInt(reducedDamage);
 
-        // テキストに表示
-
+        // ダメージ量をテキストに視覚化
+        if (_displayDamageText != null) _gameController.StopCoroutine(_displayDamageText);
+        _displayDamageText = _gameController.StartCoroutine(_gameController.DisplayDamageText(_damageTextType, damageType, finalDamage, isCritical));
 
         int beforeValue = _currentHp;
         // HPの変動と死亡処理

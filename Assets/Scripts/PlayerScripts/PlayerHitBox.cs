@@ -85,9 +85,8 @@ public class PlayerHitBox : MonoBehaviour
 
                 if (damageable != null)
                 {
-                    int damage = _playerController.CalculateDamage(_damageMultiplier);
-                    
-                    damageable.TakeDamage(DamageType, damage, _toughnessStrippingValue);
+                    (bool isCritical, int damage) = _playerController.CalculateDamage(_damageMultiplier);
+                    damageable.TakeDamage(DamageType, damage, _toughnessStrippingValue, isCritical);
 
                     // ÉGÉlÉãÉMÅ[âÒïú
                     _playerController.ChargeEnergy(_hitBoxType);

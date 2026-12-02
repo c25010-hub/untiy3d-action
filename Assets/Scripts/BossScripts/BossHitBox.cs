@@ -73,8 +73,8 @@ public class BossHitBox : MonoBehaviour
 
                 if (damageable != null)
                 {
-                    int damage = _bossController.CalculateDamage(_damageMultiplier);
-                    damageable.TakeDamage (DamageType.PhysDamage, damage, 0f);
+                    (bool isCritical, int damage) = _bossController.CalculateDamage(_damageMultiplier);
+                    damageable.TakeDamage (DamageType.PhysDamage, damage, 0f, isCritical);
                 }
             }
         }
